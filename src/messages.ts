@@ -267,6 +267,40 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
     }
   })
 
+  router.post('/messages/repeat', async (c) => {
+    let cleanup: string[] = []
+    try {
+      const { chatType, peerId, msgSeq } = await c.req.json() as {
+        chatType: number
+        peerId: string
+        msgSeq: number | string
+      }
+      if (chatType == null || !peerId || msgSeq == null) {
+        return c.json({ success: false, message: '缺少必要参数' }, 400)
+      }
+      const peer = await resolvePeer(Number(chatType), peerId)
+      const src = await ctx.ntMsgApi.getSingleMsg(peer, Number(msgSeq))
+      const msg = src.msgList?.[0]
+      if (!msg) return c.json({ success: false, message: '找不到源消息' }, 404)
+
+      // 完整保留原消息段（含 reply 引用、文字、@、表情、图片、表情包等），原样复读复合消息
+      const { elements, deleteAfterSentFiles } = await rawElementsToSend(ctx, msg.elements ?? [], peer)
+      cleanup = deleteAfterSentFiles
+      const hasContent = elements.some(el => el.elementType !== ElementType.Reply)
+      if (!hasContent) return c.json({ success: false, message: '该消息不支持复读' }, 400)
+      const result = await ctx.app.sendMessage(ctx, peer, elements, [])
+      return c.json({ success: true, data: { msgId: result.msgId } })
+    } catch (e) {
+      if (isSelfEchoTimeout(e)) {
+        return c.json({ success: true, data: { msgId: '' } })
+      }
+      ctx.logger.error('复读消息失败:', e)
+      return c.json({ success: false, message: '复读消息失败', error: (e as Error).message }, 500)
+    } finally {
+      for (const f of cleanup) unlink(f).catch(() => { })
+    }
+  })
+
   router.post('/messages/forward', async (c) => {
     let cleanup: string[] = []
     try {

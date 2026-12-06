@@ -3,6 +3,13 @@ import { createTestApp } from '../helpers/testApp'
 import { createMockContext } from '../helpers/mockContext'
 import { createMessagesRoutes } from '../../src/messages'
 
+const { rawElementsToSendMock } = vi.hoisted(() => ({
+  rawElementsToSendMock: vi.fn(async (_ctx: unknown, elements: unknown[]) => ({
+    elements,
+    deleteAfterSentFiles: [] as string[],
+  })),
+}))
+
 // Mock heavy dependencies
 vi.mock('@luckylillia-dev/plugin-nt-protocol/api', async original => ({
   ...await original<object>(),
@@ -10,6 +17,7 @@ vi.mock('@luckylillia-dev/plugin-nt-protocol/api', async original => ({
     face: vi.fn((id: number) => ({ elementType: 6, elementId: '', faceElement: { faceIndex: id } })),
     file: vi.fn(() => Promise.resolve({ elementType: 3, elementId: '' })),
   },
+  rawElementsToSend: rawElementsToSendMock,
   Msg: { QSmallFaceExtra: { decode: vi.fn() } },
   Media: { MsgInfo: { decode: vi.fn() } },
 }))
@@ -20,7 +28,13 @@ describe('messages routes', () => {
 
   beforeEach(() => {
     ctx = createMockContext()
+    ctx.ntMsgApi.getSingleMsg = vi.fn(() => Promise.resolve({ msgList: [] }))
     createPicElement.mockReset()
+    rawElementsToSendMock.mockReset()
+    rawElementsToSendMock.mockImplementation(async (_ctx: unknown, elements: unknown[]) => ({
+      elements,
+      deleteAfterSentFiles: [] as string[],
+    }))
   })
 
   function makeApp() {
@@ -162,6 +176,87 @@ describe('messages routes', () => {
       expect(res.status).toBe(400)
       const body = await res.json()
       expect(body.message).toContain('为空')
+    })
+  })
+
+  describe('POST /messages/repeat', () => {
+    it('returns 400 when required params are missing', async () => {
+      const app = makeApp()
+      const res = await app.request('/messages/repeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatType: 2, peerId: '111' }),
+      })
+      expect(res.status).toBe(400)
+    })
+
+    it('returns 404 when source message is not found', async () => {
+      ctx.ntMsgApi.getSingleMsg.mockResolvedValue({ msgList: [] })
+      const app = makeApp()
+      const res = await app.request('/messages/repeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatType: 2, peerId: '111', msgSeq: 42 }),
+      })
+      expect(res.status).toBe(404)
+    })
+
+    it('preserves replyElement and all composite elements when repeating', async () => {
+      const replyEl = { elementType: 7, replyElement: { replyMsgSeq: 10, senderUin: 10001, senderUid: 'u_1', replyMsgTime: 100, replyMsgClientSeq: 0 } }
+      const textEl = { elementType: 1, textElement: { content: '复读内容' } }
+      const faceEl = { elementType: 6, faceElement: { faceIndex: 14, faceType: 1 } }
+      ctx.ntMsgApi.getSingleMsg.mockResolvedValue({
+        msgList: [{ msgId: 'm1', msgSeq: '42', elements: [replyEl, textEl, faceEl] }],
+      })
+      const app = makeApp()
+      const res = await app.request('/messages/repeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatType: 2, peerId: '111', msgSeq: '42' }),
+      })
+
+      expect(res.status).toBe(200)
+      expect(rawElementsToSendMock).toHaveBeenCalledWith(
+        ctx,
+        [replyEl, textEl, faceEl],
+        { chatType: 2, peerUid: '111', guildId: '' },
+      )
+      expect(ctx.app.sendMessage).toHaveBeenCalledWith(
+        ctx,
+        { chatType: 2, peerUid: '111', guildId: '' },
+        [replyEl, textEl, faceEl],
+        [],
+      )
+    })
+
+    it('returns 400 when message only has replyElement without body content', async () => {
+      ctx.ntMsgApi.getSingleMsg.mockResolvedValue({
+        msgList: [{ msgId: 'm1', msgSeq: '42', elements: [{ elementType: 7, replyElement: { replyMsgSeq: 10 } }] }],
+      })
+      const app = makeApp()
+      const res = await app.request('/messages/repeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatType: 2, peerId: '111', msgSeq: 42 }),
+      })
+      expect(res.status).toBe(400)
+    })
+
+    it('treats self-echo timeout as success', async () => {
+      const textEl = { elementType: 1, textElement: { content: '+1' } }
+      ctx.ntMsgApi.getSingleMsg.mockResolvedValue({
+        msgList: [{ msgId: 'm1', msgSeq: '42', elements: [textEl] }],
+      })
+      ctx.app.sendMessage.mockRejectedValueOnce(new Error('waitForSelfEcho timeout'))
+      const app = makeApp()
+      const res = await app.request('/messages/repeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatType: 2, peerId: '111', msgSeq: 42 }),
+      })
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.success).toBe(true)
     })
   })
 

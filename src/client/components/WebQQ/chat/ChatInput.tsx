@@ -1,9 +1,8 @@
 import React, { useRef, useCallback, useState, forwardRef, useImperativeHandle, useEffect } from 'react'
-import { Send, Smile, Image as ImageIcon, Paperclip, Reply, X, Sticker } from 'lucide-react'
+import { Send, Smile, Image as ImageIcon, Paperclip, Reply, X } from 'lucide-react'
 import { RichInput, type RichInputRef, type RichInputItem, type MentionState } from './RichInput'
 import { MentionPicker } from './MentionPicker'
-import { EmojiPicker } from '../message/EmojiPicker'
-import { FavEmojiPicker, type FavEmoji } from '../message/FavEmojiPicker'
+import { EmojiPicker, type FavEmoji } from '../message/EmojiPicker'
 import { sendMessage, uploadImage, uploadImageByUrl, uploadFile, isValidImageFormat } from '../../../utils/webqqApi'
 import { useWebQQStore, hasVisitedChat } from '../../../stores/webqqStore'
 import { showToast } from '../../common'
@@ -34,8 +33,8 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
   const richInputRef = useRef<RichInputRef>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fileUploadInputRef = useRef<HTMLInputElement>(null)
+  const emojiButtonRef = useRef<HTMLButtonElement>(null)
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
-  const [showFavEmojiPicker, setShowFavEmojiPicker] = useState(false)
   const [hasContent, setHasContent] = useState(false)
 
   const [mentionState, setMentionState] = useState<MentionState>({ active: false, query: '', position: { top: 0, left: 0 } })
@@ -133,9 +132,19 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
             const uploadResult = await uploadImage(item.imageFile)
             content.push({ type: 'image', imagePath: uploadResult.imagePath })
           } else if (item.imageUrl) {
-            // 收藏表情等没有 file, 按 URL 上传
-            const uploadResult = await uploadImageByUrl(item.imageUrl)
-            content.push({ type: 'image', imagePath: uploadResult.imagePath })
+            // 收藏表情、拖拽图片等没有 file, blob/data URL 先在浏览器侧转为 File 上传，其余按 URL 由后端下载
+            if (item.imageUrl.startsWith('blob:') || item.imageUrl.startsWith('data:')) {
+              const res = await fetch(item.imageUrl)
+              const blob = await res.blob()
+              const mime = blob.type || 'image/jpeg'
+              const ext = mime === 'image/gif' ? 'gif' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+              const file = new File([blob], `image.${ext}`, { type: mime })
+              const uploadResult = await uploadImage(file)
+              content.push({ type: 'image', imagePath: uploadResult.imagePath })
+            } else {
+              const uploadResult = await uploadImageByUrl(item.imageUrl)
+              content.push({ type: 'image', imagePath: uploadResult.imagePath })
+            }
           }
         } else if (item.type === 'at' && item.atUid) content.push({ type: 'at', uid: item.atUid, uin: item.atUin, name: item.atName })
       }
@@ -184,15 +193,28 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
   }, [])
 
   const handleFavEmojiSelect = useCallback((emoji: FavEmoji) => {
-    setShowFavEmojiPicker(false)
+    setShowEmojiPicker(false)
     // file 为 null, 发送时按 URL 上传
     richInputRef.current?.insertImage(null, emoji.url)
+  }, [])
+
+  const handleImageFileDrop = useCallback((file: File) => {
+    const ext = file.type.split('/')[1]?.toLowerCase()
+    if (ext && !['jpeg', 'jpg', 'png', 'gif', 'webp'].includes(ext)) {
+      showToast('不支持的图片格式，仅支持 JPG、PNG、GIF、WebP', 'error')
+      return
+    }
+    if (!ext && !isValidImageFormat(file.name)) {
+      showToast('不支持的图片格式，仅支持 JPG、PNG、GIF、WebP', 'error')
+      return
+    }
+    richInputRef.current?.insertImage(file, URL.createObjectURL(file))
   }, [])
 
   const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!isValidImageFormat(file.name)) { showToast('不支持的图片格式，仅支持 JPG、PNG、GIF', 'error'); return }
+    if (!isValidImageFormat(file.name)) { showToast('不支持的图片格式，仅支持 JPG、PNG、GIF、WebP', 'error'); return }
     richInputRef.current?.insertImage(file, URL.createObjectURL(file))
     if (fileInputRef.current) fileInputRef.current.value = ''
   }, [])
@@ -233,7 +255,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
         const file = items[i].getAsFile()
         if (!file) continue
         const ext = file.type.split('/')[1]?.toLowerCase()
-        if (!['jpeg', 'jpg', 'png', 'gif'].includes(ext)) { showToast('不支持的图片格式', 'error'); return }
+        if (!['jpeg', 'jpg', 'png', 'gif', 'webp'].includes(ext)) { showToast('不支持的图片格式', 'error'); return }
         richInputRef.current?.insertImage(file, URL.createObjectURL(file))
         return
       }
@@ -266,24 +288,34 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
 
       <div className="px-4 pt-0.5 pb-3">
         <div className="flex items-center gap-1 mb-2 relative">
-          <button onClick={() => { setShowEmojiPicker(!showEmojiPicker); setShowFavEmojiPicker(false) }} className={`p-2 rounded-lg transition-colors ${showEmojiPicker ? 'text-pink-500 bg-pink-50 dark:bg-pink-900/30' : 'text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30'}`} title="表情">
+          <button
+            ref={emojiButtonRef}
+            type="button"
+            onClick={() => setShowEmojiPicker(v => !v)}
+            className={`p-2 rounded-lg transition-colors ${showEmojiPicker ? 'text-pink-500 bg-pink-50 dark:bg-pink-900/30' : 'text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30'}`}
+            title="表情"
+          >
             <Smile size={18} />
           </button>
-          <button onClick={() => { setShowFavEmojiPicker(!showFavEmojiPicker); setShowEmojiPicker(false) }} className={`p-2 rounded-lg transition-colors ${showFavEmojiPicker ? 'text-pink-500 bg-pink-50 dark:bg-pink-900/30' : 'text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30'}`} title="收藏表情">
-            <Sticker size={18} />
-          </button>
-          <button onClick={() => fileInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="图片">
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="图片">
             <ImageIcon size={18} />
           </button>
-          <button onClick={() => fileUploadInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="文件">
+          <button type="button" onClick={() => fileUploadInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="文件">
             <Paperclip size={18} />
           </button>
-          {showEmojiPicker && <EmojiPicker onSelect={handleEmojiSelect} onSelectEmoji={handleUnicodeEmojiSelect} onClose={() => setShowEmojiPicker(false)} />}
-          {showFavEmojiPicker && <FavEmojiPicker onSelect={handleFavEmojiSelect} onClose={() => setShowFavEmojiPicker(false)} />}
+          {showEmojiPicker && (
+            <EmojiPicker
+              onSelect={handleEmojiSelect}
+              onSelectEmoji={handleUnicodeEmojiSelect}
+              onSelectFavEmoji={handleFavEmojiSelect}
+              onClose={() => setShowEmojiPicker(false)}
+              triggerRef={emojiButtonRef}
+            />
+          )}
         </div>
 
         <div className="flex items-end gap-2 relative">
-          <input type="file" ref={fileInputRef} onChange={handleImageSelect} accept="image/jpeg,image/png,image/gif" className="hidden" />
+          <input type="file" ref={fileInputRef} onChange={handleImageSelect} accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" />
           <input type="file" ref={fileUploadInputRef} onChange={handleFileSelect} className="hidden" />
           <div className="flex-1 bg-theme-input border border-theme-input rounded-xl focus-within:ring-2 focus-within:ring-pink-500/20 overflow-hidden">
             <RichInput
@@ -291,6 +323,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
               placeholder="输入消息..."
               onEnter={handleSend}
               onPaste={handlePaste}
+              onImageFileDrop={handleImageFileDrop}
               onChange={handleContentChange}
               onMentionChange={handleMentionChange}
             />

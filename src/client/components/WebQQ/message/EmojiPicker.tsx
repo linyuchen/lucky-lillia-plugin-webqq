@@ -1,6 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { assetUrl } from '../../../context'
 import { getCurrentUin } from '../../../utils/currentUin'
+import type { FavEmoji } from '../../../utils/favEmojiStore'
+import {
+  type EmojiPickerTab,
+  type EmojiPickerScope,
+  getEmojiPickerState,
+  saveEmojiPickerTab,
+  saveEmojiPickerScrollTop,
+  flushEmojiPickerState,
+} from '../../../utils/emojiPickerState'
+import { FavEmojiPanel } from './FavEmojiPanel'
+
+export type { FavEmoji, EmojiPickerTab }
 
 // 可用的 QQ 表情 ID 列表（基于 public/face 目录）
 const FACE_IDS = [
@@ -99,7 +111,10 @@ function getRecentEmojiKey(): string | null {
   const uin = getCurrentUin()
   return uin ? `${uin}-${RECENT_EMOJI_BASE_KEY}` : null
 }
-const MAX_RECENT = 10
+const MAX_RECENT = 8
+
+// 缓存已加载过的 QQ 表情，避免重开时闪烁
+const loadedFaceCache = new Set<number>()
 
 // 最近表情项：type='face' 是 QQ 表情，type='emoji' 是 Unicode emoji
 export interface RecentEmojiItem {
@@ -116,11 +131,12 @@ function getRecentEmojis(): RecentEmojiItem[] {
     const stored = localStorage.getItem(key)
     if (!stored) return []
     const parsed = JSON.parse(stored)
+    if (!Array.isArray(parsed)) return []
     // 兼容旧格式（纯数字数组）
-    if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'number') {
-      return parsed.map((id: number) => ({ type: 'face' as const, faceId: id }))
+    if (parsed.length > 0 && typeof parsed[0] === 'number') {
+      return parsed.slice(0, MAX_RECENT).map((id: number) => ({ type: 'face' as const, faceId: id }))
     }
-    return parsed
+    return parsed.slice(0, MAX_RECENT)
   } catch {
     return []
   }
@@ -141,34 +157,147 @@ function addRecentEmoji(item: RecentEmojiItem) {
 interface EmojiPickerProps {
   onSelect: (faceId: number) => void
   onSelectEmoji?: (emoji: string) => void  // Unicode emoji 回调
+  onSelectFavEmoji?: (emoji: FavEmoji) => void // 收藏表情回调（提供时显示「收藏」标签页）
   onClose: () => void
   position?: { x: number; y: number }
   inline?: boolean // 内联模式，不使用 absolute 定位
+  triggerRef?: React.RefObject<HTMLElement | null> // 触发按钮 ref，防止点击按钮切换时先触发 click-outside
 }
 
-export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onSelectEmoji, onClose, position, inline }) => {
-  const [loadedFaces, setLoadedFaces] = useState<Set<number>>(new Set())
-  const [recentEmojis, setRecentEmojis] = useState<RecentEmojiItem[]>(getRecentEmojis())
-  const [activeTab, setActiveTab] = useState<'qq' | 'emoji'>('qq')
+export const EmojiPicker: React.FC<EmojiPickerProps> = ({
+  onSelect,
+  onSelectEmoji,
+  onSelectFavEmoji,
+  onClose,
+  position,
+  inline,
+  triggerRef,
+}) => {
+  const hasFavTab = Boolean(onSelectFavEmoji)
+  const scope: EmojiPickerScope = hasFavTab ? 'chat' : 'reaction'
+  const [loadedFaces, setLoadedFaces] = useState<Set<number>>(() => new Set(loadedFaceCache))
+  const [recentEmojis, setRecentEmojis] = useState<RecentEmojiItem[]>(() => getRecentEmojis())
+  const [activeTab, setActiveTab] = useState<EmojiPickerTab>(() => getEmojiPickerState(scope, hasFavTab).tab)
   const pickerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const contextMenuOpenRef = useRef(false)
+  const pendingRestoreTabRef = useRef<EmojiPickerTab | null>(activeTab)
+  const persistTimerRef = useRef<number | null>(null)
+
+  const effectiveTab: EmojiPickerTab = activeTab === 'fav' && !hasFavTab ? 'qq' : activeTab
+  const effectiveTabRef = useRef<EmojiPickerTab>(effectiveTab)
+  effectiveTabRef.current = effectiveTab
+
+  const handleContextMenuOpenChange = useCallback((open: boolean) => {
+    contextMenuOpenRef.current = open
+  }, [])
+
+  const restoreScrollForTab = useCallback((tab: EmojiPickerTab) => {
+    const el = contentRef.current
+    if (!el) return
+    const saved = getEmojiPickerState(scope, hasFavTab)
+    el.scrollTop = saved.scrollTop[tab] || 0
+    pendingRestoreTabRef.current = null
+  }, [scope, hasFavTab])
+
+  const persistCurrentScroll = useCallback(() => {
+    const tab = effectiveTabRef.current
+    if (pendingRestoreTabRef.current === tab) return
+    const el = contentRef.current
+    if (el) {
+      saveEmojiPickerScrollTop(scope, tab, el.scrollTop, false)
+    }
+    flushEmojiPickerState(scope)
+  }, [scope])
+
+  useLayoutEffect(() => {
+    if (effectiveTab === 'fav') {
+      return
+    }
+    restoreScrollForTab(effectiveTab)
+  }, [effectiveTab, restoreScrollForTab])
+
+  const handleFavReady = useCallback(() => {
+    if (effectiveTabRef.current === 'fav') {
+      restoreScrollForTab('fav')
+    }
+  }, [restoreScrollForTab])
+
+  const handleScroll = useCallback(() => {
+    const tab = effectiveTabRef.current
+    if (pendingRestoreTabRef.current === tab) return
+    const el = contentRef.current
+    if (!el) return
+    saveEmojiPickerScrollTop(scope, tab, el.scrollTop, false)
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current)
+    }
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null
+      flushEmojiPickerState(scope)
+    }, 150)
+  }, [scope])
+
+  useEffect(() => {
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current)
+        persistTimerRef.current = null
+      }
+      persistCurrentScroll()
+    }
+  }, [persistCurrentScroll])
+
+  const handleTabChange = useCallback((tab: EmojiPickerTab) => {
+    if (tab === effectiveTabRef.current) return
+    if (pendingRestoreTabRef.current !== effectiveTabRef.current && contentRef.current) {
+      saveEmojiPickerScrollTop(scope, effectiveTabRef.current, contentRef.current.scrollTop, false)
+    }
+    pendingRestoreTabRef.current = tab
+    saveEmojiPickerTab(scope, tab)
+    setActiveTab(tab)
+  }, [scope])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+      if (contextMenuOpenRef.current) return
+      const target = e.target as Node
+      if (pickerRef.current?.contains(target)) return
+      if (triggerRef?.current?.contains(target)) return
+      onClose()
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !contextMenuOpenRef.current) {
         onClose()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [onClose])
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose, triggerRef])
+
+  const handleFaceLoad = useCallback((faceId: number) => {
+    if (loadedFaceCache.has(faceId)) return
+    loadedFaceCache.add(faceId)
+    setLoadedFaces(prev => {
+      const next = new Set(prev)
+      next.add(faceId)
+      return next
+    })
+  }, [])
 
   const handleSelectFace = (faceId: number) => {
+    persistCurrentScroll()
     addRecentEmoji({ type: 'face', faceId })
     setRecentEmojis(getRecentEmojis())
     onSelect(faceId)
   }
 
   const handleSelectEmoji = (codePoint: number, char: string) => {
+    persistCurrentScroll()
     addRecentEmoji({ type: 'emoji', codePoint, char })
     setRecentEmojis(getRecentEmojis())
     if (onSelectEmoji) {
@@ -176,13 +305,19 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onSelectEmoj
     }
   }
 
-  const renderRecentItem = (item: RecentEmojiItem, index: number) => {
+  const handleSelectFavEmoji = useCallback((emoji: FavEmoji) => {
+    persistCurrentScroll()
+    onSelectFavEmoji?.(emoji)
+  }, [persistCurrentScroll, onSelectFavEmoji])
+
+  const renderRecentItem = (item: RecentEmojiItem) => {
     if (item.type === 'face' && item.faceId !== undefined) {
       return (
         <button
           key={`recent-face-${item.faceId}`}
+          type="button"
           onClick={() => handleSelectFace(item.faceId!)}
-          className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors"
+          className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors cursor-pointer"
           title={`表情 ${item.faceId}`}
         >
           <img src={assetUrl(`/face/${item.faceId}.png`)} alt={`表情${item.faceId}`} className="w-6 h-6" />
@@ -193,8 +328,9 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onSelectEmoj
       return (
         <button
           key={`recent-emoji-${item.codePoint}`}
+          type="button"
           onClick={() => handleSelectEmoji(item.codePoint!, item.char!)}
-          className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors text-xl"
+          className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors text-xl cursor-pointer"
           title={item.char}
         >
           {item.char}
@@ -204,69 +340,108 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onSelectEmoj
     return null
   }
 
+  const tabs: { id: EmojiPickerTab; label: string }[] = hasFavTab
+    ? [
+        { id: 'qq', label: 'QQ表情' },
+        { id: 'emoji', label: 'Emoji' },
+        { id: 'fav', label: '收藏' },
+      ]
+    : [
+        { id: 'qq', label: 'QQ表情' },
+        { id: 'emoji', label: 'Emoji' },
+      ]
+
   return (
-    <div 
+    <div
       ref={pickerRef}
-      className={`${inline ? '' : 'absolute bottom-full left-0 mb-2'} glass glass-thick glass-dense r-card glass-pop origin-bottom-left z-50`}
+      className={`${inline ? '' : 'absolute bottom-full left-0 mb-2'} glass glass-thick glass-dense r-card glass-pop origin-bottom-left z-50 w-[320px] max-w-[calc(100vw-2rem)]`}
       style={position ? { left: position.x, bottom: position.y } : undefined}
     >
       <div className="flex border-b border-theme-divider">
-        <button 
-          className={`flex-1 px-3 py-2 text-sm ${activeTab === 'qq' ? 'text-pink-500 border-b-2 border-pink-500' : 'text-theme-secondary'}`}
-          onClick={() => setActiveTab('qq')}
-        >
-          QQ表情
-        </button>
-        <button 
-          className={`flex-1 px-3 py-2 text-sm ${activeTab === 'emoji' ? 'text-pink-500 border-b-2 border-pink-500' : 'text-theme-secondary'}`}
-          onClick={() => setActiveTab('emoji')}
-        >
-          Emoji
-        </button>
+        {tabs.map((tab) => {
+          const isActive = effectiveTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`flex-1 px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
+                isActive
+                  ? 'text-pink-500 border-pink-500 font-medium'
+                  : 'text-theme-secondary border-transparent hover:text-theme'
+              }`}
+              onClick={() => handleTabChange(tab.id)}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
       </div>
-      <div className="p-2 max-h-[280px] overflow-y-auto w-[320px]">
-        {recentEmojis.length > 0 && (
-          <>
-            <div className="text-xs text-theme-hint mb-1">最近使用</div>
-            <div className="grid grid-cols-8 gap-1 mb-2 pb-2 border-b border-theme-divider">
-              {recentEmojis.map((item, index) => renderRecentItem(item, index))}
-            </div>
-          </>
-        )}
-        {activeTab === 'qq' ? (
-          <div className="grid grid-cols-8 gap-1">
-            {FACE_IDS.map(faceId => (
-              <button
-                key={faceId}
-                onClick={() => handleSelectFace(faceId)}
-                className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors"
-                title={`表情 ${faceId}`}
-              >
-                <img
-                  src={assetUrl(`/face/${faceId}.png`)}
-                  alt={`表情${faceId}`}
-                  className={`w-6 h-6 transition-opacity ${loadedFaces.has(faceId) ? 'opacity-100' : 'opacity-0'}`}
-                  onLoad={() => setLoadedFaces(prev => new Set(prev).add(faceId))}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none'
-                  }}
-                />
-              </button>
-            ))}
-          </div>
+      <div ref={contentRef} onScroll={handleScroll} className="p-2 h-[280px] overflow-y-auto">
+        {effectiveTab === 'fav' && onSelectFavEmoji ? (
+          <FavEmojiPanel
+            onSelect={handleSelectFavEmoji}
+            onContextMenuOpenChange={handleContextMenuOpenChange}
+            onReady={handleFavReady}
+          />
         ) : (
-          <div className="grid grid-cols-8 gap-1">
-            {EMOJI_LIST.map(({ codePoint, char }) => (
-              <button
-                key={codePoint}
-                onClick={() => handleSelectEmoji(codePoint, char)}
-                className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors text-xl"
-                title={char}
-              >
-                {char}
-              </button>
-            ))}
-          </div>
+          <>
+            {recentEmojis.length > 0 && (
+              <>
+                <div className="text-xs text-theme-hint mb-1">最近使用</div>
+                <div className="grid grid-cols-8 gap-1 mb-2 pb-2 border-b border-theme-divider">
+                  {recentEmojis.map((item) => renderRecentItem(item))}
+                </div>
+              </>
+            )}
+            {effectiveTab === 'qq' ? (
+              <>
+                {recentEmojis.length > 0 && (
+                  <div className="text-xs text-theme-hint mb-1">全部</div>
+                )}
+                <div className="grid grid-cols-8 gap-1">
+                  {FACE_IDS.map(faceId => (
+                    <button
+                      key={faceId}
+                      type="button"
+                      onClick={() => handleSelectFace(faceId)}
+                      className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors cursor-pointer"
+                      title={`表情 ${faceId}`}
+                    >
+                      <img
+                        src={assetUrl(`/face/${faceId}.png`)}
+                        alt={`表情${faceId}`}
+                        loading="lazy"
+                        className={`w-6 h-6 transition-opacity ${loadedFaces.has(faceId) ? 'opacity-100' : 'opacity-0'}`}
+                        onLoad={() => handleFaceLoad(faceId)}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none'
+                        }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                {recentEmojis.length > 0 && (
+                  <div className="text-xs text-theme-hint mb-1">全部</div>
+                )}
+                <div className="grid grid-cols-8 gap-1">
+                  {EMOJI_LIST.map(({ codePoint, char }) => (
+                    <button
+                      key={codePoint}
+                      type="button"
+                      onClick={() => handleSelectEmoji(codePoint, char)}
+                      className="w-8 h-8 flex items-center justify-center hover:bg-theme-item rounded transition-colors text-xl cursor-pointer"
+                      title={char}
+                    >
+                      {char}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
         )}
       </div>
     </div>

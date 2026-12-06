@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback, forwardRef, useImperativeHandle, useState } from 'react'
 import { assetUrl } from '../../../context'
+import { extractDroppedItems, extractFaceIdFromUrl, extractImageUrlsFromHtml, normalizeImageUrl } from '../../../utils/richInputDrop'
 
 export interface RichInputItem {
   type: 'text' | 'face' | 'image' | 'at'
@@ -35,6 +36,7 @@ interface RichInputProps {
   disabled?: boolean
   onEnter?: () => void
   onPaste?: (e: React.ClipboardEvent) => void
+  onImageFileDrop?: (file: File) => void
   onChange?: (items: RichInputItem[]) => void
   onMentionChange?: (state: MentionState) => void
 }
@@ -44,6 +46,7 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
   disabled = false, 
   onEnter,
   onPaste,
+  onImageFileDrop,
   onChange,
   onMentionChange
 }, ref) => {
@@ -51,6 +54,7 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
   const isComposingRef = useRef(false)
   const mentionStartRef = useRef<{ node: Node; offset: number } | null>(null)
   const [mentionActive, setMentionActive] = useState(false)
+  const [isDragOver, setIsDragOver] = useState(false)
 
   const parseContent = useCallback((): RichInputItem[] => {
     const editor = editorRef.current
@@ -76,6 +80,15 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
           items.push({ type: 'image', imageUrl: el.dataset.imageUrl, imageFile: (el as any).__file })
         } else if (el.dataset.type === 'at') {
           items.push({ type: 'at', atUid: el.dataset.atUid, atUin: el.dataset.atUin, atName: el.dataset.atName })
+        } else if (el.tagName === 'IMG') {
+          const src = (el as HTMLImageElement).getAttribute('src') || (el as HTMLImageElement).src
+          const faceId = src ? extractFaceIdFromUrl(src) : null
+          if (faceId !== null) {
+            items.push({ type: 'face', faceId })
+          } else {
+            const normalized = src ? normalizeImageUrl(src) : null
+            if (normalized) items.push({ type: 'image', imageUrl: normalized })
+          }
         } else if (el.tagName === 'BR') {
           items.push({ type: 'text', content: '\n' })
         } else {
@@ -267,7 +280,13 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
       ;(span as any).__file = file
     }
     span.className = 'inline-block align-middle mx-0.5 select-all'
-    span.innerHTML = `<img src="${url}" alt="[图片]" class="h-16 max-w-[200px] rounded inline-block object-cover" draggable="false" />`
+    const img = document.createElement('img')
+    img.src = url
+    img.alt = '[图片]'
+    img.referrerPolicy = 'no-referrer'
+    img.className = 'h-16 max-w-[200px] rounded inline-block object-cover'
+    img.draggable = false
+    span.appendChild(img)
     
     const selection = window.getSelection()
     if (selection && selection.rangeCount > 0) {
@@ -433,8 +452,83 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
     const text = e.clipboardData?.getData('text/plain')
     if (text) {
       document.execCommand('insertText', false, text)
+      return
     }
-  }, [onPaste])
+    const htmlImgs = extractImageUrlsFromHtml(e.clipboardData?.getData('text/html') || '')
+    for (const src of htmlImgs) {
+      const faceId = extractFaceIdFromUrl(src)
+      if (faceId !== null) {
+        insertFace(faceId)
+      } else {
+        const normalized = normalizeImageUrl(src)
+        if (normalized) insertImage(null, normalized)
+      }
+    }
+  }, [onPaste, insertFace, insertImage])
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (disabled) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    setIsDragOver(true)
+  }, [disabled])
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+    setIsDragOver(false)
+  }, [])
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    setIsDragOver(false)
+    if (disabled) return
+    e.preventDefault()
+    e.stopPropagation()
+
+    const items = extractDroppedItems(e.dataTransfer)
+    if (items.length === 0) return
+
+    const editor = editorRef.current
+    if (editor) {
+      const doc = document as Document & {
+        caretRangeFromPoint?: (x: number, y: number) => Range | null
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+      }
+      let dropRange: Range | null = null
+      if (typeof doc.caretRangeFromPoint === 'function') {
+        dropRange = doc.caretRangeFromPoint(e.clientX, e.clientY)
+      } else if (typeof doc.caretPositionFromPoint === 'function') {
+        const pos = doc.caretPositionFromPoint(e.clientX, e.clientY)
+        if (pos) {
+          dropRange = document.createRange()
+          dropRange.setStart(pos.offsetNode, pos.offset)
+          dropRange.collapse(true)
+        }
+      }
+      if (dropRange && editor.contains(dropRange.commonAncestorContainer)) {
+        const selection = window.getSelection()
+        if (selection) {
+          selection.removeAllRanges()
+          selection.addRange(dropRange)
+        }
+      }
+    }
+
+    for (const item of items) {
+      if (item.type === 'face') {
+        insertFace(item.faceId)
+      } else if (item.type === 'image-url') {
+        insertImage(null, item.url)
+      } else if (item.type === 'image-file') {
+        if (onImageFileDrop) {
+          onImageFileDrop(item.file)
+        } else {
+          insertImage(item.file, URL.createObjectURL(item.file))
+        }
+      } else if (item.type === 'text') {
+        insertText(item.text)
+      }
+    }
+  }, [disabled, insertFace, insertImage, insertText, onImageFileDrop])
 
   const handleClick = useCallback(() => {
     setTimeout(checkMention, 0)
@@ -450,7 +544,12 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
   }, [mentionActive, cancelMention])
 
   return (
-    <div className="relative">
+    <div
+      className={`relative transition-shadow ${isDragOver ? 'ring-2 ring-inset ring-pink-500/60 bg-pink-500/5' : ''}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div
         ref={editorRef}
         contentEditable={!disabled}

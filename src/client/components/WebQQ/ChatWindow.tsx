@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { Users, Loader2, ArrowLeft, ArrowDown, FolderOpen, Forward, X } from 'lucide-react'
 import { Slot } from '@luckylillia-dev/plugin-sdk/webui'
 import type { ChatSession, RawMessage } from '../../types/webqq'
-import { getMessages, getSelfUid, getSelfUin, getUserProfile, UserProfile, kickGroupMember, getGroupProfile, GroupProfile, quitGroup, muteGroupMember, setMemberTitle, forwardSingleMessage, forwardMultiMessages } from '../../utils/webqqApi'
+import { getMessages, getSelfUid, getSelfUin, getUserProfile, UserProfile, kickGroupMember, getGroupProfile, GroupProfile, quitGroup, muteGroupMember, setMemberTitle, forwardSingleMessage, forwardMultiMessages, repeatMessage } from '../../utils/webqqApi'
 import { useWebQQStore, hasVisitedChat, markChatVisited } from '../../stores/webqqStore'
 import { getCachedMessages, setCachedMessages, appendCachedMessage, removeCachedMessage, updateCachedMessageEmojiReaction } from '../../utils/messageDb'
 import { assetUrl } from '../../context'
@@ -176,6 +176,15 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
       .map(m => Number(m.msgSeq))
       .filter(n => Number.isFinite(n))
   }, [messages, selectedMsgIds])
+
+  const handleRepeatMessage = useCallback(async (msg: RawMessage) => {
+    if (!session) return
+    try {
+      await repeatMessage(Number(session.chatType), session.peerId, msg.msgSeq)
+    } catch (e) {
+      showToast((e as Error).message || '复读失败', 'error')
+    }
+  }, [session])
 
   const handleForwardTo = useCallback(async (target: ForwardTarget) => {
     if (!forwardPicker || !session) return
@@ -1101,6 +1110,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
           getCachedMembers={getCachedMembers}
           onClose={() => setContextMenu(null)}
           onReply={(msg) => { setReplyTo(msg); setTimeout(() => chatInputRef.current?.focus?.(), 50) }}
+          onRepeat={handleRepeatMessage}
           onEmojiReaction={(msg, x, y) => setEmojiPickerTarget({ message: msg, x, y })}
           onRecall={(msgId) => {
             setMessages(prev => prev.filter(m => m.msgId !== msgId))

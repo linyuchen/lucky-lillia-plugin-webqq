@@ -180,6 +180,17 @@ export interface ForwardEndpoint {
   peerId: string
 }
 
+export async function repeatMessage(chatType: number, peerId: string, msgSeq: number | string): Promise<void> {
+  const response = await apiFetch<{ msgId: string }>('/api/webqq/messages/repeat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chatType, peerId, msgSeq }),
+  })
+  if (!response.success) {
+    throw new Error(response.message || '复读失败')
+  }
+}
+
 export async function forwardSingleMessage(src: ForwardEndpoint, msgSeq: number, target: ForwardEndpoint): Promise<void> {
   const response = await apiFetch<{ msgId: string }>('/api/webqq/messages/forward', {
     method: 'POST',
@@ -938,7 +949,7 @@ export function filterMembers(members: GroupMemberItem[], query: string): GroupM
 
 export function isValidImageFormat(filename: string): boolean {
   const ext = filename.toLowerCase().split('.').pop() || ''
-  return ['jpg', 'jpeg', 'png', 'gif'].includes(ext)
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)
 }
 
 export function isEmptyMessage(text: string): boolean {

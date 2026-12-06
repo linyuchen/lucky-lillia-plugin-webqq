@@ -515,7 +515,7 @@ export const TempMessageBubble = memo<{ message: TempMessage; onRetry: () => voi
                 )
               }
               if (item.type === 'image' && item.imageUrl) {
-                return <img key={index} src={item.imageUrl} alt="图片" loading="lazy" className="max-w-full rounded-lg" style={{ maxHeight: '200px' }} />
+                return <img key={index} src={item.imageUrl} alt="图片" loading="lazy" referrerPolicy="no-referrer" className="max-w-full rounded-lg" style={{ maxHeight: '200px' }} />
               }
               if (item.type === 'at' && item.atName) {
                 return <span key={index} className="text-blue-500">@{item.atName}</span>

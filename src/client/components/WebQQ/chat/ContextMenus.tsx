@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Reply, Trash2, AtSign, Hand, User, UserMinus, VolumeX, Award, Smile, Shield, ShieldOff, Star, Forward, ListChecks, Download } from 'lucide-react'
+import { Reply, Repeat2, Trash2, AtSign, Hand, User, UserMinus, VolumeX, Award, Smile, Shield, ShieldOff, Star, Forward, ListChecks, Download } from 'lucide-react'
 import type { RawMessage, GroupMemberItem } from '../../../types/webqq'
 import { getSelfUid, recallMessage, sendPoke, setMemberAdmin, addFavEmojiFromUrl, downloadImageByUrl } from '../../../utils/webqqApi'
+import { clearFavEmojiCache } from '../../../utils/favEmojiStore'
 import { showToast } from '../../common'
 
 // 保证菜单不超出屏幕
@@ -53,6 +54,7 @@ interface MessageContextMenuProps {
   getCachedMembers: (groupCode: string) => GroupMemberItem[] | null
   onClose: () => void
   onReply: (message: RawMessage) => void
+  onRepeat: (message: RawMessage) => void
   onEmojiReaction: (message: RawMessage, x: number, y: number) => void
   onRecall: (msgId: string) => void
   onForward: (message: RawMessage) => void
@@ -65,6 +67,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   getCachedMembers,
   onClose,
   onReply,
+  onRepeat,
   onEmojiReaction,
   onRecall,
   onForward,
@@ -83,6 +86,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const targetRole = targetMember?.role
   const targetIsAdmin = targetRole === 'admin' || targetRole === 'owner'
   const canRecall = isSelfMessage || (isGroup && (isOwner || (isAdmin && !targetIsAdmin)))
+  const canRepeat = Boolean(session && msg.msgSeq != null && String(msg.msgSeq) !== '')
 
   // 有 elementId 说明是在图片上右键
   const isImageMenu = !!contextMenu.elementId
@@ -106,6 +110,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 
       const result = await addFavEmojiFromUrl(url)
       if (result.result === 0) {
+        if (!result.isExist) clearFavEmojiCache()
         showToast(result.isExist ? '表情已存在' : '已添加到表情', 'success')
       } else {
         showToast(result.errMsg || '添加失败', 'error')
@@ -148,6 +153,15 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         >
           <Reply size={14} /> 回复
         </button>
+        {canRepeat && (
+          <button
+            onClick={() => { onRepeat(msg); onClose() }}
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-theme hover:bg-theme-item-hover transition-colors"
+            title="复读该消息"
+          >
+            <Repeat2 size={14} /> +1
+          </button>
+        )}
         {!isImageMenu && (
           <>
             <button
@@ -295,7 +309,6 @@ export const AvatarContextMenu: React.FC<AvatarContextMenuProps> = ({
         <button
           onClick={async () => {
             const info = avatarContextMenu
-            onClose()
             try {
               if (info.chatType === 2 && info.groupCode) {
                 await sendPoke(info.chatType, parseInt(info.senderUin), parseInt(info.groupCode))

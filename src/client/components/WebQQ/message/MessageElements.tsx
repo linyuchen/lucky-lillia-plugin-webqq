@@ -8,6 +8,7 @@ import { slotMessage } from '../../../utils/slotMessage'
 import { translatePttToText, getAudioBlob, getForwardMessages, getPrivateFileUrl, getSelfUid, getUserAvatar } from '../../../utils/webqqApi'
 import type { ForwardMessageItem, ForwardMessageSegment } from '../../../utils/webqqApi'
 import { useImageRkeyStore } from '../../../stores/imageRkeyStore'
+import { WEBQQ_FACE_MIME, WEBQQ_IMAGE_MIME } from '../../../utils/richInputDrop'
 import { showToast } from '../common'
 import { MarkdownElement } from './MarkdownElement'
 import { ArkElement } from './ArkElement'
@@ -127,6 +128,12 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
           loading="lazy"
           referrerPolicy="no-referrer"
           className={`w-full h-full object-cover transition-opacity ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          onDragStart={(e) => {
+            if (!proxyUrl) return
+            e.dataTransfer.effectAllowed = 'copy'
+            e.dataTransfer.setData(WEBQQ_IMAGE_MIME, proxyUrl)
+            e.dataTransfer.setData('text/uri-list', proxyUrl)
+          }}
           onLoad={() => setImageLoaded(true)}
           onError={() => { setImageError(true); useImageRkeyStore.getState().refresh() }}
         />
@@ -143,6 +150,10 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
         title={faceText || `表情${faceId}`}
         className="inline-block align-text-bottom"
         style={{ width: 24, height: 24 }}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'copy'
+          e.dataTransfer.setData(WEBQQ_FACE_MIME, String(faceId))
+        }}
         onError={(e) => {
           const target = e.target as HTMLImageElement
           target.style.display = 'none'
@@ -288,6 +299,11 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
         title={faceName}
         className="inline-block align-text-bottom rounded"
         style={{ maxWidth: Math.min(width, 200), maxHeight: Math.min(height, 200) }}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'copy'
+          e.dataTransfer.setData(WEBQQ_IMAGE_MIME, url)
+          e.dataTransfer.setData('text/uri-list', url)
+        }}
         onError={(e) => {
           const target = e.target as HTMLImageElement
           target.style.display = 'none'
@@ -565,6 +581,12 @@ const ForwardSegmentRenderer: React.FC<{ segment: ForwardMessageSegment }> = ({ 
         loading="lazy"
         referrerPolicy="no-referrer"
         className="max-w-[200px] max-h-[150px] rounded-lg cursor-pointer object-cover"
+        onDragStart={(e) => {
+          if (!proxyUrl) return
+          e.dataTransfer.effectAllowed = 'copy'
+          e.dataTransfer.setData(WEBQQ_IMAGE_MIME, proxyUrl)
+          e.dataTransfer.setData('text/uri-list', proxyUrl)
+        }}
         onClick={() => previewContext?.showPreview(proxyUrl)}
         onError={() => useImageRkeyStore.getState().refresh()}
       />
@@ -577,6 +599,10 @@ const ForwardSegmentRenderer: React.FC<{ segment: ForwardMessageSegment }> = ({ 
         alt={`[表情${segment.data.faceId}]`}
         className="inline-block align-text-bottom"
         style={{ width: 24, height: 24 }}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'copy'
+          e.dataTransfer.setData(WEBQQ_FACE_MIME, String(segment.data.faceId))
+        }}
         onError={(e) => {
           const target = e.target as HTMLImageElement
           target.style.display = 'none'
