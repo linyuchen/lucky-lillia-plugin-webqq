@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Loader2, Users, Crown, Shield, Calendar, LogOut } from 'lucide-react'
 import { getSelfUin } from '../../../utils/webqqApi'
+import { Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
 
 export interface GroupProfile {
   groupCode: string
@@ -36,15 +37,15 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
   useEffect(() => {
     if (!cardRef.current) return
     
-    const cardWidth = 320
+    const cardWidth = Math.min(320, window.innerWidth - 20)
     const cardHeight = cardRef.current.offsetHeight || 300
     let left = position.x
     let top = position.y
     
-    if (left + cardWidth > window.innerWidth - 20) {
-      left = window.innerWidth - cardWidth - 20
+    if (left + cardWidth > window.innerWidth - 10) {
+      left = window.innerWidth - cardWidth - 10
     }
-    if (left < 20) left = 20
+    if (left < 10) left = 10
     if (top + cardHeight > window.innerHeight - 20) {
       top = window.innerHeight - cardHeight - 20
     }
@@ -76,13 +77,13 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
     onClose()
   }
   
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
         ref={cardRef}
         className="fixed z-50 r-card overflow-hidden bg-popup glass-pop origin-top-left"
-        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 320, maxHeight: 'calc(100vh - 40px)' }}
+        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100vh - 40px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
@@ -118,7 +119,7 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
               </div>
             </div>
             
-            <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 40px - 140px)' }}>
+            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100vh - 40px - 140px)' }}>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <span className="text-theme-hint flex items-center gap-1"><Users size={14} />成员</span>
                 <span className="text-theme">
@@ -145,7 +146,8 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
                   <div className="border-t border-theme-divider my-3" />
                   <div className="text-xs text-theme-hint mb-2">群简介</div>
                   <div 
-                    className="text-theme-secondary text-sm bg-theme-item/50 rounded-lg px-3 py-2 break-words whitespace-pre-wrap"
+                    className="text-theme-secondary text-sm bg-theme-item/50 rounded-lg px-3 py-2 break-words whitespace-pre-wrap webqq-scroll"
+                    onScroll={(e) => markScrolling(e.currentTarget)}
                     style={{ maxHeight: '120px', overflowY: 'auto' }}
                   >
                     {profile.description}
@@ -160,7 +162,8 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
                     <Shield size={12} />群公告
                   </div>
                   <div 
-                    className="text-theme-secondary text-sm bg-theme-item/50 rounded-lg px-3 py-2 break-words whitespace-pre-wrap"
+                    className="text-theme-secondary text-sm bg-theme-item/50 rounded-lg px-3 py-2 break-words whitespace-pre-wrap webqq-scroll"
+                    onScroll={(e) => markScrolling(e.currentTarget)}
                     style={{ maxHeight: '120px', overflowY: 'auto' }}
                   >
                     {profile.announcement}
@@ -176,7 +179,7 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
       {showConfirm && profile && (
         <>
           <div className="fixed inset-0 z-[60] bg-black/50" onClick={() => setShowConfirm(false)} />
-          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-6 min-w-[320px]">
+          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
             <h3 className="text-lg font-medium text-theme mb-4">
               {isOwner ? '确认解散群聊' : '确认退出群聊'}
             </h3>
@@ -203,8 +206,7 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
           </div>
         </>
       )}
-    </>,
-    document.body
+    </Portal>
   )
 }
 

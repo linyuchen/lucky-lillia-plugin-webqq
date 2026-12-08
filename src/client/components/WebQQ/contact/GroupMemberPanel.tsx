@@ -8,6 +8,7 @@ import { showToast } from '../../common'
 import { UserProfileCard } from '../profile'
 import { AvatarContextMenu } from '../chat/ContextMenus'
 import { MuteDialog, KickConfirmDialog, TitleDialog } from '../chat/ChatDialogs'
+import { markScrolling } from '../../../utils/scrollbar'
 
 interface GroupMemberPanelProps {
   groupCode: string
@@ -218,7 +219,7 @@ const GroupMemberPanel: React.FC<GroupMemberPanelProps> = ({ groupCode, onClose,
         </div>
       </div>
 
-      <div ref={listContainerRef} className="flex-1 overflow-y-auto">
+      <div ref={listContainerRef} onScroll={(e) => markScrolling(e.currentTarget)} className="flex-1 overflow-y-auto webqq-scroll">
         {loading ? (
           <div className="flex items-center justify-center h-32"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
         ) : error ? (

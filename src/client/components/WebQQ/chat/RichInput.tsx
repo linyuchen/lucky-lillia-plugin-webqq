@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, forwardRef, useImperativeHandle, useState } from 'react'
 import { assetUrl } from '../../../context'
 import { extractDroppedItems, extractFaceIdFromUrl, extractImageUrlsFromHtml, normalizeImageUrl } from '../../../utils/richInputDrop'
+import { markScrolling } from '../../../utils/scrollbar'
 
 export interface RichInputItem {
   type: 'text' | 'face' | 'image' | 'at'
@@ -52,8 +53,14 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
 }, ref) => {
   const editorRef = useRef<HTMLDivElement>(null)
   const isComposingRef = useRef(false)
+  const lastKeyShiftRef = useRef(false)
+  const lastEnterSentAtRef = useRef(0)
   const mentionStartRef = useRef<{ node: Node; offset: number } | null>(null)
   const [mentionActive, setMentionActive] = useState(false)
+  const mentionActiveRef = useRef(false)
+  mentionActiveRef.current = mentionActive
+  const onEnterRef = useRef(onEnter)
+  onEnterRef.current = onEnter
   const [isDragOver, setIsDragOver] = useState(false)
 
   const parseContent = useCallback((): RichInputItem[] => {
@@ -412,7 +419,32 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
     cancelMention
   }), [focus, clear, insertFace, insertText, insertImage, insertAt, parseContent, isEmpty, cancelMention])
 
+  // 兼容 Android 软键盘回车（部分输入法 keydown 为 Unidentified/229，仅通过 beforeinput insertParagraph 触发）
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    const handleBeforeInput = (e: InputEvent) => {
+      if (
+        e.inputType === 'insertParagraph' &&
+        !lastKeyShiftRef.current &&
+        !isComposingRef.current &&
+        !e.isComposing &&
+        !mentionActiveRef.current
+      ) {
+        e.preventDefault()
+        const now = performance.now()
+        if (now - lastEnterSentAtRef.current > 100) {
+          lastEnterSentAtRef.current = now
+          onEnterRef.current?.()
+        }
+      }
+    }
+    editor.addEventListener('beforeinput', handleBeforeInput)
+    return () => editor.removeEventListener('beforeinput', handleBeforeInput)
+  }, [])
+
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    lastKeyShiftRef.current = e.shiftKey
     // 如果在 @ 模式中，让 MentionPicker 处理方向键和回车
     if (mentionActive) {
       if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab'].includes(e.key)) {
@@ -425,11 +457,17 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
       }
     }
     
-    if (e.key === 'Enter' && !e.shiftKey && !isComposingRef.current && !mentionActive) {
+    const isEnter = e.key === 'Enter' || e.keyCode === 13
+    if (isEnter && !e.shiftKey && !isComposingRef.current && !e.nativeEvent.isComposing && !mentionActive) {
       e.preventDefault()
+      lastEnterSentAtRef.current = performance.now()
       onEnter?.()
     }
   }, [onEnter, mentionActive, cancelMention])
+
+  const handleKeyUp = useCallback((e: React.KeyboardEvent) => {
+    lastKeyShiftRef.current = e.shiftKey
+  }, [])
 
   const handleInput = useCallback(() => {
     checkMention()
@@ -553,14 +591,17 @@ export const RichInput = forwardRef<RichInputRef, RichInputProps>(({
       <div
         ref={editorRef}
         contentEditable={!disabled}
+        enterKeyHint="send"
         onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
         onInput={handleInput}
         onPaste={handlePaste}
         onClick={handleClick}
         onBlur={handleBlur}
+        onScroll={(e) => markScrolling(e.currentTarget)}
         onCompositionStart={() => { isComposingRef.current = true }}
         onCompositionEnd={() => { isComposingRef.current = false; handleInput() }}
-        className={`min-h-[36px] max-h-[120px] overflow-y-auto px-3 py-2 outline-none text-theme whitespace-pre-wrap break-words ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        className={`min-h-[36px] max-h-[120px] overflow-y-auto px-3 py-2 outline-none text-theme whitespace-pre-wrap break-words webqq-scroll ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         style={{ wordBreak: 'break-word' }}
         data-placeholder={placeholder}
         suppressContentEditableWarning

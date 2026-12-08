@@ -5,6 +5,7 @@ import { handleGroupNotification, handleFriendRequest, approveDoubtBuddy, getUse
 import { GroupNotifyType, GroupNotifyStatus } from '../../../types/webqq'
 import type { GroupNotifyItem, FriendRequestItem, DoubtBuddyItem } from '../../../types/webqq'
 import { showToast } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
 
 function formatTime(timestamp: number): string {
   if (!timestamp || timestamp <= 0) return ''
@@ -439,7 +440,7 @@ const NotificationPanel: React.FC<{ onClose: () => void }> = () => {
       </div>
 
       {/* 通知列表 */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
         {(activeTab === 'friend' ? friendRequests : groupNotifies).length === 0 ? (
           <div className="flex items-center justify-center h-32 text-theme-hint text-sm">
             {activeTab === 'friend' ? '暂无好友申请' : '暂无群通知'}

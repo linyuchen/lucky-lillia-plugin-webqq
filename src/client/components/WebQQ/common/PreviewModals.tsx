@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import { X, Loader2, Download } from 'lucide-react'
 import { getVideoUrl, downloadImageByUrl } from '../../../utils/webqqApi'
-import { showToast } from '../../common'
+import { showToast, Portal } from '../../common'
 
 export const ImagePreviewModal: React.FC<{ url: string | null; onClose: () => void }> = ({ url, onClose }) => {
   if (!url) return null
@@ -18,32 +17,35 @@ export const ImagePreviewModal: React.FC<{ url: string | null; onClose: () => vo
     }
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80"
-      onClick={onClose}
-    >
-      <button
-        onClick={handleDownload}
-        title="下载图片"
-        className="absolute top-4 right-16 p-2 text-white/80 hover:text-white bg-black/50 rounded-full"
-      >
-        <Download size={24} />
-      </button>
-      <button
+  return (
+    <Portal>
+      <div
+        className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80"
         onClick={onClose}
-        className="absolute top-4 right-4 p-2 text-white/80 hover:text-white bg-black/50 rounded-full"
       >
-        <X size={24} />
-      </button>
-      <img
-        src={url}
-        alt="预览"
-        className="max-w-[90vw] max-h-[90vh] object-contain"
-        onClick={(e) => e.stopPropagation()}
-      />
-    </div>,
-    document.body
+        <div className="absolute right-4 flex items-center gap-2 z-10" style={{ top: 'max(1rem, env(safe-area-inset-top))' }}>
+          <button
+            onClick={handleDownload}
+            title="下载图片"
+            className="p-2.5 text-white/80 hover:text-white bg-black/50 rounded-full"
+          >
+            <Download size={22} />
+          </button>
+          <button
+            onClick={onClose}
+            className="p-2.5 text-white/80 hover:text-white bg-black/50 rounded-full"
+          >
+            <X size={22} />
+          </button>
+        </div>
+        <img
+          src={url}
+          alt="预览"
+          className="max-w-[94vw] max-h-[90dvh] object-contain"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    </Portal>
   )
 }
 
@@ -72,36 +74,39 @@ export const VideoPreviewModal: React.FC<{
   
   if (!videoInfo) return null
   
-  return createPortal(
-    <div 
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80"
-      onClick={onClose}
-    >
-      <button 
+  return (
+    <Portal>
+      <div
+        className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80"
         onClick={onClose}
-        className="absolute top-4 right-4 p-2 text-white/80 hover:text-white bg-black/50 rounded-full z-10"
       >
-        <X size={24} />
-      </button>
-      {loading && (
-        <div className="text-white flex items-center gap-2">
-          <Loader2 size={24} className="animate-spin" />
-          加载中...
-        </div>
-      )}
-      {error && (
-        <div className="text-red-400">{error}</div>
-      )}
-      {url && !loading && (
-        <video 
-          src={url} 
-          controls
-          autoPlay
-          className="max-w-[90vw] max-h-[90vh]"
-          onClick={(e) => e.stopPropagation()}
-        />
-      )}
-    </div>,
-    document.body
+        <button
+          onClick={onClose}
+          className="absolute right-4 p-2.5 text-white/80 hover:text-white bg-black/50 rounded-full z-10"
+          style={{ top: 'max(1rem, env(safe-area-inset-top))' }}
+        >
+          <X size={22} />
+        </button>
+        {loading && (
+          <div className="text-white flex items-center gap-2">
+            <Loader2 size={24} className="animate-spin" />
+            加载中...
+          </div>
+        )}
+        {error && (
+          <div className="text-red-400">{error}</div>
+        )}
+        {url && !loading && (
+          <video
+            src={url}
+            controls
+            autoPlay
+            playsInline
+            className="max-w-[94vw] max-h-[90dvh]"
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
+      </div>
+    </Portal>
   )
 }

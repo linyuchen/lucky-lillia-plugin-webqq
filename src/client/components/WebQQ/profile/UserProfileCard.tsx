@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Loader2, Star, Moon, Sun, Crown, Trash2, X } from 'lucide-react'
 import type { UserProfile } from '../../../utils/webqqApi'
 import { deleteFriend } from '../../../utils/webqqApi'
-import { showToast } from '../../common'
+import { showToast, Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
 
 interface UserProfileCardProps {
   profile: UserProfile | null
@@ -52,15 +52,15 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
   useEffect(() => {
     if (!cardRef.current) return
 
-    const cardWidth = 320
+    const cardWidth = Math.min(320, window.innerWidth - 20)
     const cardHeight = cardRef.current.offsetHeight || 400
     let left = position.x
     let top = position.y
 
-    if (left + cardWidth > window.innerWidth - 20) {
-      left = window.innerWidth - cardWidth - 20
+    if (left + cardWidth > window.innerWidth - 10) {
+      left = window.innerWidth - cardWidth - 10
     }
-    if (left < 20) left = 20
+    if (left < 10) left = 10
     if (top + cardHeight > window.innerHeight - 20) {
       top = window.innerHeight - cardHeight - 20
     }
@@ -130,13 +130,13 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
     })
   }
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
         ref={cardRef}
         className="fixed z-50 r-card overflow-hidden bg-popup glass-pop origin-top-left"
-        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 320, maxHeight: 'calc(100vh - 40px)' }}
+        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100vh - 40px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
@@ -182,9 +182,9 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
               </div>
             </div>
 
-            <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 40px - 120px)' }}>
+            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100vh - 40px - 120px)' }}>
               {profile.signature && (
-                <div className="text-theme-secondary text-sm mb-3 bg-theme-item/50 rounded-lg px-3 py-2 max-h-24 overflow-y-auto break-words">
+                <div className="text-theme-secondary text-sm mb-3 bg-theme-item/50 rounded-lg px-3 py-2 max-h-24 overflow-y-auto break-words webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
                   {profile.signature}
                 </div>
               )}
@@ -296,8 +296,7 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
           </div>
         )}
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 

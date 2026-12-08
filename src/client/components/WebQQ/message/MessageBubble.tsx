@@ -6,10 +6,11 @@ import { formatMessageTime, getSelfUid, getSelfUin, getUserAvatar, getUserDispla
 import { slotMessage } from '../../../utils/slotMessage'
 import { assetUrl } from '../../../context'
 import { MessageElementRenderer, hasValidContent, isSystemTipMessage } from './MessageElements'
+import { useLongPress } from '../../../utils/longPress'
 import { showToast } from '../../common'
 
 export const MessageContextMenuContext = React.createContext<{
-  showMenu: (e: React.MouseEvent, message: RawMessage) => void
+  showMenu: (e: { clientX: number; clientY: number }, message: RawMessage) => void
 } | null>(null)
 
 // enabled 时气泡显示勾选框, 点整条切换选中
@@ -273,10 +274,18 @@ export const RawMessageBubble = memo<{ message: RawMessage; allMessages: RawMess
   const replySeq = replyElement?.replayMsgSeq ?? replyElement?.replyMsgSeq
   const replySourceMsg = replyElement ? allMessages.find(m => m.msgId === replyElement.replayMsgId || String(m.msgSeq) === String(replySeq)) : null
 
+  const bubbleLongPress = useLongPress({
+    disabled: Boolean(multiSelect?.enabled),
+    onLongPress: (point) => {
+      contextMenuContext?.showMenu(point, message)
+    },
+  })
+
   const handleBubbleContextMenu = (e: React.MouseEvent) => {
     if (multiSelect?.enabled) return
     e.preventDefault()
     e.stopPropagation()
+    if (bubbleLongPress.wasRecentlyTriggered()) return
     contextMenuContext?.showMenu(e, message)
   }
 
@@ -323,26 +332,26 @@ export const RawMessageBubble = memo<{ message: RawMessage; allMessages: RawMess
         onClick={handleAvatarClick}
         onContextMenu={handleAvatarContextMenu}
       />
-      <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'} max-w-[calc(100%-48px)] md:max-w-[70%] min-w-0 overflow-hidden`}>
-        <div className={`flex items-center gap-1.5 mb-1 ${isSelf ? 'flex-row-reverse' : ''}`}>
-          <span className="text-xs text-theme-hint">{senderName}</span>
+      <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'} max-w-[calc(100%-40px)] md:max-w-[70%] min-w-0 overflow-hidden`}>
+        <div className={`flex items-center gap-1 md:gap-1.5 mb-1 max-w-full min-w-0 ${isSelf ? 'flex-row-reverse' : ''}`}>
+          <span className="text-xs text-theme-hint truncate min-w-0" title={senderName}>{senderName}</span>
           {memberLevel !== undefined && memberLevel > 0 && (
-            <span className="text-xs px-1 py-0.5 fill-quiet text-theme-secondary r-inner">
+            <span className="text-[10px] md:text-xs leading-tight px-1 py-0.5 fill-quiet text-theme-secondary r-inner shrink-0 whitespace-nowrap">
               Lv.{memberLevel}
             </span>
           )}
           {memberRole === 'owner' && (
-            <span className="text-xs px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 rounded">
+            <span className="text-[10px] md:text-xs leading-tight px-1 md:px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 rounded shrink-0 whitespace-nowrap max-w-[5.5rem] md:max-w-none truncate" title={memberTitle || '群主'}>
               {memberTitle || '群主'}
             </span>
           )}
           {memberRole === 'admin' && (
-            <span className="text-xs px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 rounded">
+            <span className="text-[10px] md:text-xs leading-tight px-1 md:px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 rounded shrink-0 whitespace-nowrap max-w-[5.5rem] md:max-w-none truncate" title={memberTitle || '管理员'}>
               {memberTitle || '管理员'}
             </span>
           )}
           {memberRole === 'member' && memberTitle && (
-            <span className="text-xs px-1.5 py-0.5 bg-pink-100 dark:bg-pink-900/50 text-pink-600 dark:text-pink-300 rounded">
+            <span className="text-[10px] md:text-xs leading-tight px-1 md:px-1.5 py-0.5 bg-pink-100 dark:bg-pink-900/50 text-pink-600 dark:text-pink-300 rounded shrink-0 whitespace-nowrap max-w-[5.5rem] md:max-w-none truncate" title={memberTitle}>
               {memberTitle}
             </span>
           )}
@@ -350,15 +359,16 @@ export const RawMessageBubble = memo<{ message: RawMessage; allMessages: RawMess
         {/* What plugins wrap around or change: the `webqq.message.bubble` chain */}
         <Slot name="webqq.message.bubble" props={{ message: slotMessage(message) }}>
           {isPttOnly ? (
-            <div onContextMenu={handleBubbleContextMenu} className={isRecalled ? 'opacity-50' : ''}>
+            <div onContextMenu={handleBubbleContextMenu} {...bubbleLongPress.handlers} className={`webqq-longpress ${isRecalled ? 'opacity-50' : ''}`}>
               {otherElements.map((element, index) => <MessageElementRenderer key={index} element={element} message={message} />)}
               {isRecalled && <div className="text-xs text-theme-muted italic mt-1">已撤回</div>}
             </div>
           ) : (
-            <div className="relative">
+            <div className="relative max-w-full min-w-0">
               <div
-                className={`rounded-[18px] px-4 py-2 min-w-[80px] max-w-full break-words overflow-hidden bg-theme-item text-theme ${isRecalled ? 'opacity-50' : ''}`}
+                className={`webqq-longpress rounded-[18px] px-3 py-2 md:px-4 min-w-[80px] max-w-full break-words overflow-hidden bg-theme-item text-theme ${isRecalled ? 'opacity-50' : ''}`}
                 onContextMenu={handleBubbleContextMenu}
+                {...bubbleLongPress.handlers}
               >
                 {replyElement && (
                 <div
@@ -492,12 +502,12 @@ export const TempMessageBubble = memo<{ message: TempMessage; onRetry: () => voi
   return (
     <div className="flex gap-2 flex-row-reverse w-full">
       {selfAvatar && <img src={selfAvatar} alt="我" loading="lazy" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />}
-      <div className="flex flex-col items-end max-w-[calc(100%-48px)] md:max-w-[70%] min-w-0 overflow-hidden">
+      <div className="flex flex-col items-end max-w-[calc(100%-40px)] md:max-w-[70%] min-w-0 overflow-hidden">
         <span className="text-xs text-theme-hint mb-1">我</span>
-        <div className="flex items-end gap-1">
+        <div className="flex items-end gap-1 max-w-full min-w-0">
           {message.status === 'failed' && <button onClick={onRetry} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded" title="重新发送"><RefreshCw size={14} /></button>}
           <div
-            className="rounded-[18px] px-4 py-2 bg-theme-item text-theme min-w-[80px] max-w-full break-words overflow-hidden"
+            className="rounded-[18px] px-3 py-2 md:px-4 bg-theme-item text-theme min-w-[80px] max-w-full break-words overflow-hidden"
           >
             {message.items.map((item, index) => {
               if (item.type === 'text' && item.content) {

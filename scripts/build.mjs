@@ -41,6 +41,7 @@ const css = '@import "' + tw + '/theme.css" layer(theme);\n'
   + '@import "' + tw + '/utilities.css" layer(utilities) source(none);\n'
   + '@source "' + path.join(root, 'src/client').replaceAll('\\', '/') + '";\n'
   + '@custom-variant dark (&:where(.dark, .dark *));\n'
+  + '@import "' + path.join(root, 'src/client/styles.css').replaceAll('\\', '/') + '";\n'
 const styled = await postcss([tailwind({ base: root, optimize: true })]).process(css, { from: path.join(root, 'client.css') })
 await fs.writeFile(path.join(output, 'client/style.css'), styled.css)
 await fs.writeFile(path.join(output, 'client/index.js'), `import apply from './module.js'

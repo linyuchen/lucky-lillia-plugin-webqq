@@ -7,7 +7,7 @@ import type { RawMessage } from '../../../types/webqq'
 import { FlashFiles } from './FlashFiles'
 
 function Card({ card }: { card: QQCard }) {
-  return <span className="inline-flex align-middle items-center gap-3 px-3 py-2.5 my-1 rounded-lg bg-black/5 dark:bg-white/5 border border-current/10 min-w-0 max-w-full" style={{ width: 280 }}>
+  return <span className="inline-flex align-middle items-center gap-3 px-3 py-2.5 my-1 rounded-lg bg-black/5 dark:bg-white/5 border border-current/10 min-w-0 max-w-full" style={{ width: 'min(280px, 100%)' }}>
     <span className="flex-1 min-w-0">
       <span className="block text-xs opacity-60 mb-1">{card.label}</span>
       <span className="block text-sm font-medium leading-snug break-all">{card.title}</span>
@@ -71,7 +71,7 @@ const tags: Record<string, string> = {
   strong: 'font-bold', em: 'italic', s: 'line-through',
   ul: 'list-disc pl-5 my-1', ol: 'list-decimal pl-5 my-1', li: 'my-0.5',
   blockquote: 'border-l-2 border-current/30 pl-3 my-2 opacity-80',
-  pre: 'bg-black/10 rounded p-2 my-2 overflow-x-auto whitespace-pre font-mono text-xs',
+  pre: 'bg-black/10 rounded p-2 my-2 overflow-x-auto whitespace-pre font-mono text-xs webqq-scroll',
   code: 'font-mono bg-black/5 rounded px-0.5', hr: 'border-current/20 my-3', br: '',
   table: 'border-collapse text-sm my-2', thead: '', tbody: '', tr: '',
   th: 'border border-current/20 p-1 font-bold', td: 'border border-current/20 p-1',
@@ -97,5 +97,5 @@ function renderNodes(nodes: QQMarkdownNode[], message?: RawMessage, inLink = fal
 
 export function MarkdownElement({ content, message }: { content: string; message?: RawMessage }) {
   const nodes = useMemo(() => parseQQMarkdown(content), [content])
-  return <div className="min-w-0 max-w-full overflow-x-auto whitespace-normal" style={{ overflowWrap: 'anywhere' }}>{renderNodes(nodes, message)}</div>
+  return <div className="min-w-0 max-w-full overflow-x-auto whitespace-normal webqq-scroll" style={{ overflowWrap: 'anywhere' }}>{renderNodes(nodes, message)}</div>
 }

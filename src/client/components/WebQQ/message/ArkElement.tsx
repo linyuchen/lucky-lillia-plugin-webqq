@@ -42,6 +42,6 @@ export function ArkElement({ content }: { content: string }) {
   </>
   const className = 'block max-w-full rounded-xl border border-current/10 bg-black/5 dark:bg-white/5 overflow-hidden text-inherit no-underline whitespace-normal'
   return card.url ? <a href={card.url} target="_blank" rel="noopener noreferrer" aria-label={`打开${card.label}：${card.title}`}
-    className={className + ' hover:opacity-90'} style={{ width: 280 }} onClick={event => event.stopPropagation()}>{body}</a>
-    : <div className={className} style={{ width: 280 }}>{body}</div>
+    className={className + ' hover:opacity-90'} style={{ width: 'min(280px, 100%)' }} onClick={event => event.stopPropagation()}>{body}</a>
+    : <div className={className} style={{ width: 'min(280px, 100%)' }}>{body}</div>
 }

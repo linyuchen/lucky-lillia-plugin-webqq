@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Portal } from '../../common'
 
 export const MuteDialog: React.FC<{
   name: string
@@ -20,10 +20,10 @@ export const MuteDialog: React.FC<{
   
   const totalSeconds = seconds + minutes * 60 + hours * 3600 + days * 86400
   
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-50 bg-black/30" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-6 min-w-[340px]">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[340px] max-w-[calc(100vw-2rem)]">
         <h3 className="text-lg font-medium text-theme mb-4">禁言 {name}</h3>
         <div className="mb-4">
           <p className="text-sm text-theme-secondary mb-3">设置禁言时长：</p>
@@ -101,8 +101,7 @@ export const MuteDialog: React.FC<{
           </div>
         </div>
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 
@@ -112,10 +111,10 @@ export const KickConfirmDialog: React.FC<{
   onConfirm: () => void
   onClose: () => void
 }> = ({ name, groupName, onConfirm, onClose }) => {
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-50 bg-black/50" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-6 min-w-[320px]">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
         <h3 className="text-lg font-medium text-theme mb-4">确认踢出</h3>
         <p className="text-theme-secondary mb-6">
           确定要将 <span className="font-medium text-theme">{name}</span> 移出群 <span className="font-medium text-theme">{groupName}</span> 吗？
@@ -129,8 +128,7 @@ export const KickConfirmDialog: React.FC<{
           </button>
         </div>
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 
@@ -141,10 +139,10 @@ export const TitleDialog: React.FC<{
 }> = ({ name, onConfirm, onClose }) => {
   const [title, setTitle] = useState('')
   
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-50 bg-black/30" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-6 min-w-[320px]">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
         <h3 className="text-lg font-medium text-theme mb-4">设置头衔</h3>
         <p className="text-sm text-theme-secondary mb-3">为 {name} 设置专属头衔：</p>
         <input
@@ -174,7 +172,6 @@ export const TitleDialog: React.FC<{
           </button>
         </div>
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }

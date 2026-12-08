@@ -6,6 +6,7 @@ import {
   type GroupFileItem, type GroupFolderItem,
 } from '../../../utils/webqqApi'
 import { showToast, Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
 
 interface GroupFilePanelProps {
   groupCode: string
@@ -281,7 +282,7 @@ const GroupFilePanel: React.FC<GroupFilePanelProps> = ({ groupCode, onClose, loc
       )}
 
       {/* 列表 */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
         {loading ? (
           <div className="flex items-center justify-center h-32"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
         ) : error ? (

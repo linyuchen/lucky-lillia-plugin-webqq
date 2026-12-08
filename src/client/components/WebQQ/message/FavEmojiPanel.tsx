@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { createPortal } from 'react-dom'
 import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { deleteFavEmoji as apiDeleteFavEmoji } from '../../../utils/webqqApi'
 import {
@@ -13,7 +12,8 @@ import {
   syncRecentFavEmojis,
   loadFavEmojiList,
 } from '../../../utils/favEmojiStore'
-import { showToast } from '../../common'
+import { showToast, Portal } from '../../common'
+import { useLongPress } from '../../../utils/longPress'
 
 const FavEmojiContextMenu: React.FC<{
   x: number
@@ -48,8 +48,8 @@ const FavEmojiContextMenu: React.FC<{
     return () => document.removeEventListener('keydown', handleKeyDown, true)
   }, [onClose])
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div
         className="fixed inset-0 z-[60]"
         onClick={onClose}
@@ -69,8 +69,42 @@ const FavEmojiContextMenu: React.FC<{
           <Trash2 size={14} /> 删除
         </button>
       </div>
-    </>,
-    document.body
+    </Portal>
+  )
+}
+
+const FavEmojiTile: React.FC<{
+  emoji: FavEmoji
+  onSelect: (emoji: FavEmoji) => void
+  onOpenMenu: (x: number, y: number, emoji: FavEmoji) => void
+}> = ({ emoji, onSelect, onOpenMenu }) => {
+  const longPress = useLongPress({
+    onLongPress: (point) => onOpenMenu(point.clientX, point.clientY, emoji),
+  })
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (longPress.wasRecentlyTriggered()) return
+        onSelect(emoji)
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (longPress.wasRecentlyTriggered()) return
+        onOpenMenu(e.clientX, e.clientY, emoji)
+      }}
+      {...longPress.handlers}
+      className="webqq-longpress aspect-square w-full p-1 rounded-lg hover:bg-theme-item transition-colors flex items-center justify-center overflow-hidden cursor-pointer"
+      title={emoji.desc || '右键或长按可删除'}
+    >
+      <img
+        src={emoji.url}
+        alt={emoji.desc}
+        className="w-full h-full object-contain"
+        loading="lazy"
+      />
+    </button>
   )
 }
 
@@ -161,11 +195,9 @@ export const FavEmojiPanel: React.FC<FavEmojiPanelProps> = ({ onSelect, onContex
     onSelect(emoji)
   }
 
-  const handleContextMenu = (e: React.MouseEvent, emoji: FavEmoji) => {
-    e.preventDefault()
-    e.stopPropagation()
-    updateContextMenu({ x: e.clientX, y: e.clientY, emoji })
-  }
+  const handleOpenMenu = useCallback((x: number, y: number, emoji: FavEmoji) => {
+    updateContextMenu({ x, y, emoji })
+  }, [updateContextMenu])
 
   const handleDelete = async () => {
     if (!contextMenu) return
@@ -240,16 +272,12 @@ export const FavEmojiPanel: React.FC<FavEmojiPanelProps> = ({ onSelect, onContex
           <div className="text-xs text-theme-hint mb-1">最近使用</div>
           <div className="grid grid-cols-4 gap-1.5 mb-2 pb-2 border-b border-theme-divider">
             {recentEmojis.map((emoji) => (
-              <button
-                type="button"
+              <FavEmojiTile
                 key={`recent-${emoji.resId || emoji.emoId}`}
-                onClick={() => handleSelect(emoji)}
-                onContextMenu={(e) => handleContextMenu(e, emoji)}
-                className="aspect-square w-full p-1 rounded-lg hover:bg-theme-item transition-colors flex items-center justify-center overflow-hidden cursor-pointer"
-                title={emoji.desc || '右键可删除'}
-              >
-                <img src={emoji.url} alt={emoji.desc} className="w-full h-full object-contain" loading="lazy" />
-              </button>
+                emoji={emoji}
+                onSelect={handleSelect}
+                onOpenMenu={handleOpenMenu}
+              />
             ))}
           </div>
         </>
@@ -268,21 +296,12 @@ export const FavEmojiPanel: React.FC<FavEmojiPanelProps> = ({ onSelect, onContex
       </div>
       <div className="grid grid-cols-4 gap-1.5">
         {emojis.map((emoji) => (
-          <button
-            type="button"
+          <FavEmojiTile
             key={emoji.resId || emoji.emoId}
-            onClick={() => handleSelect(emoji)}
-            onContextMenu={(e) => handleContextMenu(e, emoji)}
-            className="aspect-square w-full p-1 rounded-lg hover:bg-theme-item transition-colors flex items-center justify-center overflow-hidden cursor-pointer"
-            title={emoji.desc || '右键可删除'}
-          >
-            <img
-              src={emoji.url}
-              alt={emoji.desc}
-              className="w-full h-full object-contain"
-              loading="lazy"
-            />
-          </button>
+            emoji={emoji}
+            onSelect={handleSelect}
+            onOpenMenu={handleOpenMenu}
+          />
         ))}
       </div>
 

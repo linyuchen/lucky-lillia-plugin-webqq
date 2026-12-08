@@ -420,11 +420,11 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
 
   return (
     <>
-      <div className="flex h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] glass glass-regular rounded-none md:r-panel overflow-hidden">
+      <div className={`webqq-shell flex overflow-hidden glass glass-regular rounded-none md:rounded-[var(--r-panel)] -m-4 md:m-0 ${isFullscreen ? 'webqq-shell-fullscreen' : 'webqq-shell-normal'}`}>
         {/* 联系人列表 - 移动端全屏，桌面端固定宽度 */}
         <div className={`
-          w-full md:w-72 md:hairline-r flex-shrink-0
-          ${showChatOnMobile ? 'hidden md:block' : 'block'}
+          w-full md:w-72 md:border-r md:border-[var(--hairline)] flex-shrink-0 flex-col h-full min-h-0
+          ${showChatOnMobile ? 'hidden md:flex' : 'flex'}
         `}>
           <ContactList
             activeTab={activeTab}
@@ -442,8 +442,8 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
 
         {/* 聊天窗口 - 移动端全屏，桌面端自适应 */}
         <div className={`
-          flex-1 flex flex-col min-w-0
-          ${showChatOnMobile ? 'block' : 'hidden md:flex'}
+          flex-1 flex-col min-w-0 h-full min-h-0
+          ${showChatOnMobile ? 'flex' : 'hidden md:flex'}
         `}>
           <ChatWindow
             session={currentChat}
@@ -461,7 +461,7 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
 
         {/* 群成员面板 - 桌面端侧边栏，移动端全屏覆盖 */}
         {showMemberPanel && currentChat?.chatType === 2 && (
-          <div className="fixed inset-0 z-50 bg-[rgb(var(--glass-tint)/0.92)] backdrop-blur-xl md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:w-64 md:hairline-l md:flex-shrink-0">
+          <div className="fixed inset-0 h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] z-50 bg-[rgb(var(--glass-tint)/0.92)] backdrop-blur-xl md:static md:inset-auto md:h-auto md:pt-0 md:pb-0 md:z-auto md:bg-transparent md:backdrop-blur-none md:w-64 md:border-l md:border-[var(--hairline)] md:flex-shrink-0">
             <GroupMemberPanel
               groupCode={currentChat.peerId}
               onClose={() => setShowMemberPanel(false)}
@@ -472,7 +472,7 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
 
         {/* 群文件面板 - 桌面端侧边栏，移动端全屏覆盖 */}
         {showFilePanel && currentChat?.chatType === 2 && (
-          <div className="fixed inset-0 z-50 bg-[rgb(var(--glass-tint)/0.92)] backdrop-blur-xl md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:w-80 md:hairline-l md:flex-shrink-0">
+          <div className="fixed inset-0 h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] z-50 bg-[rgb(var(--glass-tint)/0.92)] backdrop-blur-xl md:static md:inset-auto md:h-auto md:pt-0 md:pb-0 md:z-auto md:bg-transparent md:backdrop-blur-none md:w-80 md:border-l md:border-[var(--hairline)] md:flex-shrink-0">
             <GroupFilePanel
               groupCode={currentChat.peerId}
               locateTarget={fileLocateTarget}
@@ -482,11 +482,11 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
         )}
       </div>
 
-      {/* 全屏按钮, 固定在窗口右下角 */}
+      {/* 全屏按钮, 桌面端固定在窗口右下角；移动端垂直居中对齐顶栏右侧 */}
       {!isFullscreen && fullscreenButton && (
         <button
           onClick={() => window.open(webui().pageHref('webqq', { fullscreen: true }), '_blank')}
-          className="fixed top-4 right-4 md:top-auto md:bottom-6 md:right-6 z-50 p-3 glass glass-chrome glass-interactive r-capsule text-[var(--accent)] transition-all duration-200 group"
+          className="fixed top-3 right-4 md:top-auto md:bottom-6 md:right-6 z-[35] md:z-50 p-2.5 md:p-3 glass glass-chrome glass-interactive r-capsule text-[var(--accent)] transition-all duration-200 group"
           title="在新窗口中全屏打开"
         >
           <Maximize2 size={20} className="group-hover:scale-110 transition-transform" />

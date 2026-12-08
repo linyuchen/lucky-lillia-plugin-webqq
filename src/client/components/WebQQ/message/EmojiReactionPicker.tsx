@@ -1,8 +1,7 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
 import type { RawMessage } from '../../../types/webqq'
 import { setEmojiLike } from '../../../utils/webqqApi'
-import { showToast } from '../../common'
+import { showToast, Portal } from '../../common'
 import { EmojiPicker } from './EmojiPicker'
 
 interface EmojiReactionPickerProps {
@@ -57,8 +56,8 @@ export const EmojiReactionPicker: React.FC<EmojiReactionPickerProps> = ({ target
 
   const pos = getPosition()
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
       <div
         className="fixed z-50 -translate-x-1/2 -translate-y-1/2"
@@ -66,8 +65,7 @@ export const EmojiReactionPicker: React.FC<EmojiReactionPickerProps> = ({ target
       >
         <EmojiPicker onSelect={handleSelect} onSelectEmoji={handleSelectEmoji} onClose={onClose} inline />
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, memo, useRef } from 'react'
 import { Loader2, Mic, Play, Pause, ChevronRight, X, FileText } from 'lucide-react'
-import { createPortal } from 'react-dom'
 import { Slot, type WebQQElement } from '@luckylillia-dev/plugin-sdk/webui'
 import type { MessageElement, RawMessage } from '../../../types/webqq'
 import { assetUrl, webui } from '../../../context'
@@ -10,6 +9,9 @@ import type { ForwardMessageItem, ForwardMessageSegment } from '../../../utils/w
 import { useImageRkeyStore } from '../../../stores/imageRkeyStore'
 import { WEBQQ_FACE_MIME, WEBQQ_IMAGE_MIME } from '../../../utils/richInputDrop'
 import { showToast } from '../common'
+import { Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
+import { useLongPress } from '../../../utils/longPress'
 import { MarkdownElement } from './MarkdownElement'
 import { ArkElement } from './ArkElement'
 export { hasValidContent } from '../../../utils/messageContent'
@@ -24,7 +26,7 @@ export const VideoPreviewContext = React.createContext<{
 
 // 用于"添加到表情"
 export const ImageContextMenuContext = React.createContext<{
-  showMenu: (e: React.MouseEvent, message: RawMessage, elementId: string) => void
+  showMenu: (e: { clientX: number; clientY: number }, message: RawMessage, elementId: string) => void
 } | null>(null)
 
 // 点聊天里的文件卡片时打开群文件面板并定位
@@ -73,6 +75,13 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
   const imageContextMenuContext = React.useContext(ImageContextMenuContext)
   const privateRkey = useImageRkeyStore((s) => s.privateRkey)
   const groupRkey = useImageRkeyStore((s) => s.groupRkey)
+  const imageLongPress = useLongPress({
+    disabled: !message || !element.picElement,
+    onLongPress: (point) => {
+      if (!message) return
+      imageContextMenuContext?.showMenu(point, message, element.elementId)
+    },
+  })
   useEffect(() => {
     if (element.picElement) useImageRkeyStore.getState().ensureRkey()
   }, [element])
@@ -102,15 +111,26 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
       if (!message) return
       e.preventDefault()
       e.stopPropagation()
+      if (imageLongPress.wasRecentlyTriggered()) return
       imageContextMenuContext?.showMenu(e, message, element.elementId)
     }
 
     return (
       <div
-        className="relative rounded-lg overflow-hidden bg-theme-item cursor-pointer"
-        style={{ width: displayWidth, height: displayHeight }}
-        onClick={() => previewContext?.showPreview(proxyUrl)}
+        className="webqq-longpress relative rounded-lg overflow-hidden bg-theme-item cursor-pointer"
+        style={{ width: displayWidth, maxWidth: '100%', aspectRatio: `${displayWidth} / ${displayHeight}` }}
+        onClick={() => {
+          if (imageLongPress.wasRecentlyTriggered()) return
+          previewContext?.showPreview(proxyUrl)
+        }}
         onContextMenu={handleContextMenu}
+        onTouchStart={(e) => {
+          e.stopPropagation()
+          imageLongPress.handlers.onTouchStart(e)
+        }}
+        onTouchMove={imageLongPress.handlers.onTouchMove}
+        onTouchEnd={imageLongPress.handlers.onTouchEnd}
+        onTouchCancel={imageLongPress.handlers.onTouchCancel}
       >
         {!imageLoaded && !imageError && (
           <div className="absolute inset-0 flex items-center justify-center text-theme-hint">
@@ -221,7 +241,7 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
     return (
       <div
         className="relative rounded-lg overflow-hidden bg-theme-item cursor-pointer group"
-        style={{ width: displayWidth, height: displayHeight }}
+        style={{ width: displayWidth, maxWidth: '100%', aspectRatio: `${displayWidth} / ${displayHeight}` }}
         onClick={handleClick}
       >
         <div className="absolute inset-0 fill-quiet" />
@@ -351,7 +371,7 @@ const FileElementCard = memo<{
 
   return (
     <div
-      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/5 dark:bg-white/5 border border-white/10 min-w-[220px] max-w-[280px]${clickable ? ' cursor-pointer hover:bg-white/10 transition-colors' : ''}`}
+      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/5 dark:bg-white/5 border border-white/10 min-w-0 w-[220px] max-w-full sm:w-auto sm:min-w-[220px] sm:max-w-[280px]${clickable ? ' cursor-pointer hover:bg-white/10 transition-colors' : ''}`}
       onClick={clickable ? handleClick : undefined}
       title={groupClickable ? '在群文件中查看' : privateClickable ? '点击下载' : undefined}
     >
@@ -652,7 +672,7 @@ const ForwardMsgElementRenderer: React.FC<{ element: MessageElement }> = ({ elem
   return (
     <>
       <div
-        className="w-[240px] fill-quiet r-control overflow-hidden cursor-pointer fill-quiet-hover transition-colors border border-theme-divider"
+        className="w-[240px] max-w-full fill-quiet r-control overflow-hidden cursor-pointer fill-quiet-hover transition-colors border border-theme-divider"
         onClick={() => setShowModal(true)}
       >
         <div className="px-3 pt-2.5 pb-1">
@@ -683,7 +703,7 @@ const ArkForwardMsgRenderer: React.FC<{ arkData: any }> = ({ arkData }) => {
   return (
     <>
       <div
-        className="w-[240px] fill-quiet r-control overflow-hidden cursor-pointer fill-quiet-hover transition-colors border border-theme-divider"
+        className="w-[240px] max-w-full fill-quiet r-control overflow-hidden cursor-pointer fill-quiet-hover transition-colors border border-theme-divider"
         onClick={() => setShowModal(true)}
       >
         <div className="px-3 pt-2.5 pb-1">
@@ -731,54 +751,55 @@ const ForwardMsgModal: React.FC<{ resId: string; title: string; onClose: () => v
     return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center scrim" onClick={onClose}>
-      <div
-        className="glass glass-thick r-window glass-pop w-[90vw] max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* 标题栏 */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-theme-divider flex-shrink-0">
-          <span className="font-medium text-theme">{title}</span>
-          <button onClick={onClose} className="p-1 rounded-full fill-quiet-hover transition-colors">
-            <X size={18} className="text-theme-hint" />
-          </button>
-        </div>
-        {/* 内容区 */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-          {loading && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 size={24} className="animate-spin text-pink-500" />
-            </div>
-          )}
-          {error && (
-            <div className="text-center py-8 text-red-500 text-sm">{error}</div>
-          )}
-          {!loading && !error && messages.length === 0 && (
-            <div className="text-center py-8 text-theme-hint text-sm">暂无消息</div>
-          )}
-          {!loading && !error && messages.map((msg, i) => (
-            <div key={i} className="flex gap-2">
-              <img
-                src={getUserAvatar(msg.senderUin)}
-                alt={msg.senderName}
-                className="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="text-xs font-medium text-theme-secondary">{msg.senderName}</span>
-                  <span className="text-xs text-theme-hint">{formatTime(msg.time)}</span>
-                </div>
-                <div className="text-sm text-theme break-words">
-                  {msg.segments.map((seg, j) => <ForwardSegmentRenderer key={j} segment={seg} />)}
-                  {msg.segments.length === 0 && <span className="text-theme-hint">[不支持的消息类型]</span>}
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center scrim" onClick={onClose}>
+        <div
+          className="glass glass-thick r-window glass-pop w-[90vw] max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden"
+          onClick={e => e.stopPropagation()}
+        >
+          {/* 标题栏 */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-theme-divider flex-shrink-0">
+            <span className="font-medium text-theme">{title}</span>
+            <button onClick={onClose} className="p-1 rounded-full fill-quiet-hover transition-colors">
+              <X size={18} className="text-theme-hint" />
+            </button>
+          </div>
+          {/* 内容区 */}
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
+            {loading && (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 size={24} className="animate-spin text-pink-500" />
+              </div>
+            )}
+            {error && (
+              <div className="text-center py-8 text-red-500 text-sm">{error}</div>
+            )}
+            {!loading && !error && messages.length === 0 && (
+              <div className="text-center py-8 text-theme-hint text-sm">暂无消息</div>
+            )}
+            {!loading && !error && messages.map((msg, i) => (
+              <div key={i} className="flex gap-2">
+                <img
+                  src={getUserAvatar(msg.senderUin)}
+                  alt={msg.senderName}
+                  className="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-xs font-medium text-theme-secondary">{msg.senderName}</span>
+                    <span className="text-xs text-theme-hint">{formatTime(msg.time)}</span>
+                  </div>
+                  <div className="text-sm text-theme break-words">
+                    {msg.segments.map((seg, j) => <ForwardSegmentRenderer key={j} segment={seg} />)}
+                    {msg.segments.length === 0 && <span className="text-theme-hint">[不支持的消息类型]</span>}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </Portal>
   )
 }

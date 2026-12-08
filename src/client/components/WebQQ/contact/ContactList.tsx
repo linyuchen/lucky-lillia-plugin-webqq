@@ -1,11 +1,13 @@
 import React, { useState, useMemo, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Users, MessageCircle, Search, Clock, ChevronDown, ChevronRight, Pin, Trash2, Bell } from 'lucide-react'
 import type { FriendItem, FriendCategory, GroupItem, RecentChatItem } from '../../../types/webqq'
 import { filterGroups, formatMessageTime } from '../../../utils/webqqApi'
 import { useWebQQStore } from '../../../stores/webqqStore'
 import { FriendListItem, GroupListItem, useMenuPosition, GroupMsgMaskMenu } from './ListItems'
 import NotificationPanel from './NotificationPanel'
+import { Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
+import { useLongPress } from '../../../utils/longPress'
 
 type TabType = 'friends' | 'groups' | 'recent'
 
@@ -131,7 +133,7 @@ const ContactList: React.FC<ContactListProps> = ({
       )}
 
       {/* 列表内容 */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
         {activeTab === 'recent' && groupAssistantMode === 'normal' && (
           <RecentList
             items={recentChats}
@@ -434,11 +436,12 @@ const RecentList: React.FC<RecentListProps> = ({ items, unreadCounts, selectedPe
           isSelected={selectedPeerId === item.peerId}
           onClick={() => onSelect(item)}
           onContextMenu={(e) => handleContextMenu(e, item)}
+          onLongPress={(point) => setContextMenu({ x: point.clientX, y: point.clientY, item })}
         />
       ))}
 
-      {contextMenu && createPortal(
-        <>
+      {contextMenu && (
+        <Portal>
           <div
             className="fixed inset-0 z-40"
             onClick={closeContextMenu}
@@ -473,8 +476,7 @@ const RecentList: React.FC<RecentListProps> = ({ items, unreadCounts, selectedPe
               <span className="flex-1">删除</span>
             </button>
           </div>
-        </>,
-        document.body
+        </Portal>
       )}
     </div>
   )
@@ -487,14 +489,29 @@ interface RecentListItemProps {
   isSelected: boolean
   onClick: () => void
   onContextMenu: (e: React.MouseEvent) => void
+  onLongPress?: (point: { clientX: number; clientY: number }) => void
 }
 
-export const RecentListItem: React.FC<RecentListItemProps> = ({ item, displayName, unreadCount, isSelected, onClick, onContextMenu }) => {
+export const RecentListItem: React.FC<RecentListItemProps> = ({ item, displayName, unreadCount, isSelected, onClick, onContextMenu, onLongPress }) => {
+  const longPress = useLongPress({
+    disabled: !onLongPress,
+    onLongPress: (point) => onLongPress?.(point),
+  })
   return (
     <div
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+      onClick={() => {
+        if (longPress.wasRecentlyTriggered()) return
+        onClick()
+      }}
+      onContextMenu={(e) => {
+        if (longPress.wasRecentlyTriggered()) {
+          e.preventDefault()
+          return
+        }
+        onContextMenu(e)
+      }}
+      {...longPress.handlers}
+      className={`webqq-longpress flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
         isSelected
           ? 'bg-pink-500/20'
           : item.pinned

@@ -1,0 +1,138 @@
+/* WebQQ 插件专用响应式与滚动条样式（自动包裹在插件 @scope 内） */
+
+.webqq-shell-normal {
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+}
+
+.webqq-shell-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+@media (min-width: 768px) {
+  .webqq-shell-normal {
+    height: calc(100vh - 120px);
+    height: calc(100dvh - 120px);
+  }
+
+  .webqq-shell-fullscreen {
+    height: calc(100vh - 4rem);
+    height: calc(100dvh - 4rem);
+  }
+}
+
+/* 手机端全宽铺满，去掉嵌套在 p-4 里的内层玻璃边框与阴影 */
+@media (max-width: 767.98px) {
+  .webqq-shell {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .webqq-shell::before,
+  .webqq-shell::after,
+  .webqq-shell > canvas.ll-lens {
+    display: none !important;
+  }
+
+  /* 防止 iOS Safari 聚焦小于 16px 的输入框时自动放大页面 */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
+.webqq-longpress {
+  -webkit-touch-callout: none;
+}
+
+/* 滚动条不常驻：手机/触屏完全隐藏，桌面端默认透明不占位抖动，仅滚动时显示细滚动条 */
+.webqq-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-y: contain;
+}
+
+@media (max-width: 767.98px), (hover: none) {
+  .webqq-scroll {
+    scrollbar-width: none;
+  }
+
+  .webqq-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) {
+  .webqq-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .webqq-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .webqq-scroll::-webkit-scrollbar-track,
+  .webqq-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .webqq-scroll::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .webqq-scroll::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  .webqq-scroll.is-scrolling::-webkit-scrollbar-thumb {
+    background: rgb(0 0 0 / 0.24);
+    background-clip: content-box;
+  }
+
+  .webqq-scroll.is-scrolling::-webkit-scrollbar-thumb:hover {
+    background: rgb(0 0 0 / 0.38);
+    background-clip: content-box;
+  }
+
+  .dark .webqq-scroll.is-scrolling::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.26);
+    background-clip: content-box;
+  }
+
+  .dark .webqq-scroll.is-scrolling::-webkit-scrollbar-thumb:hover {
+    background: rgb(255 255 255 / 0.42);
+    background-clip: content-box;
+  }
+}
+
+@supports (-moz-appearance: none) {
+  @media (min-width: 768px) and (hover: hover) {
+    .webqq-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    .webqq-scroll.is-scrolling {
+      scrollbar-color: rgb(0 0 0 / 0.24) transparent;
+    }
+
+    .dark .webqq-scroll.is-scrolling {
+      scrollbar-color: rgb(255 255 255 / 0.26) transparent;
+    }
+  }
+}

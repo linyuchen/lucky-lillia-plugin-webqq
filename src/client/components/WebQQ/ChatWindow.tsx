@@ -8,6 +8,7 @@ import { getMessages, getSelfUid, getSelfUin, getUserProfile, UserProfile, kickG
 import { useWebQQStore, hasVisitedChat, markChatVisited } from '../../stores/webqqStore'
 import { getCachedMessages, setCachedMessages, appendCachedMessage, removeCachedMessage, updateCachedMessageEmojiReaction } from '../../utils/messageDb'
 import { assetUrl } from '../../context'
+import { markScrolling } from '../../utils/scrollbar'
 import { showToast } from '../common'
 
 import { UserProfileCard } from './profile/UserProfileCard'
@@ -145,7 +146,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
   }), [onShowFiles])
 
   const messageContextMenuValue = useMemo(() => ({
-    showMenu: (e: React.MouseEvent, message: RawMessage) => {
+    showMenu: (e: { clientX: number; clientY: number }, message: RawMessage) => {
       setContextMenu({ x: e.clientX, y: e.clientY, message })
     }
   }), [])
@@ -219,7 +220,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
   }, [jumpConfirm])
 
   const imageContextMenuValue = useMemo(() => ({
-    showMenu: (e: React.MouseEvent, message: RawMessage, elementId: string) => {
+    showMenu: (e: { clientX: number; clientY: number }, message: RawMessage, elementId: string) => {
       setContextMenu({ x: e.clientX, y: e.clientY, message, elementId })
     }
   }), [])
@@ -811,7 +812,9 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
 
   const handleScroll = useCallback(() => {
     const container = parentRef.current
-    if (!container || messages.length === 0) return
+    if (!container) return
+    markScrolling(container)
+    if (messages.length === 0) return
     const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100
     shouldScrollRef.current = isNearBottom
     setShowScrollToBottom(!isNearBottom)
@@ -928,18 +931,18 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
     <MultiSelectContext.Provider value={multiSelectContextValue}>
     <SelfReactionContext.Provider value={selfReactionContextValue}>
       <div ref={chatWindowRef} className="flex flex-col h-full relative">
-        <div ref={headRef} className="absolute top-0 left-0 right-0 z-20 glass-bar hairline-b flex items-center justify-between px-2 md:px-4 py-3">
+        <div ref={headRef} className="relative shrink-0 md:absolute md:top-0 md:left-0 md:right-0 z-20 glass-bar hairline-b flex items-center justify-between px-2 md:px-4 py-2 md:py-3">
           {/* 返回按钮（移动端） */}
           {showBackButton && (
             <button
               onClick={onBack}
-              className="p-2 mr-1 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors md:hidden"
+              className="p-2 mr-0.5 md:mr-1 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors md:hidden"
             >
               <ArrowLeft size={20} />
             </button>
           )}
           <div
-            className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity flex-1 min-w-0"
+            className="flex items-center gap-2 md:gap-3 cursor-pointer hover:opacity-80 transition-opacity flex-1 min-w-0"
             onClick={async (e) => {
               const rect = e.currentTarget.getBoundingClientRect()
               const x = rect.left
@@ -973,7 +976,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
               }
             }}
           >
-            <img src={session.peerAvatar} alt={session.peerName} className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+            <img src={session.peerAvatar} alt={session.peerName} className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover flex-shrink-0" />
             <div className="min-w-0">
               <div className="font-medium text-theme truncate">
                 {(() => {
@@ -994,7 +997,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
                   return session.peerName
                 })()}
               </div>
-              <div className="text-xs text-theme-hint">
+              <div className="text-xs text-theme-hint truncate">
                 {session.chatType === 2 ? (() => {
                   const { groups } = useWebQQStore.getState()
                   const group = groups.find(g => g.groupCode === session.peerId)
@@ -1022,8 +1025,11 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
         <div
           ref={parentRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto overflow-x-hidden px-4"
-          style={{ paddingTop: chrome.head + 16, paddingBottom: chrome.foot + 16 }}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 md:px-4 pt-3 pb-3 md:pt-[var(--chat-head-pad)] md:pb-[var(--chat-foot-pad)] webqq-scroll"
+          style={{
+            '--chat-head-pad': `${chrome.head + 16}px`,
+            '--chat-foot-pad': `${chrome.foot + 16}px`,
+          } as React.CSSProperties}
         >
           <div ref={topSentinelRef} className="h-1" />
           {loadingMore && <div className="flex justify-center py-2"><Loader2 size={20} className="animate-spin text-pink-500" /></div>}
@@ -1055,7 +1061,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
         {showScrollToBottom && (
           <button
             onClick={scrollToBottom}
-            className="absolute right-4 w-7 h-7 glass glass-chrome glass-interactive r-capsule flex items-center justify-center text-theme-muted hover:text-theme transition-all z-30"
+            className="absolute right-3 md:right-4 w-7 h-7 glass glass-chrome glass-interactive r-capsule flex items-center justify-center text-theme-muted hover:text-theme transition-all z-20"
             style={{ bottom: chrome.foot + 16 }}
             title="滚动到底部"
           >
@@ -1063,7 +1069,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
           </button>
         )}
 
-        <div ref={footRef} className="absolute bottom-0 left-0 right-0 z-20">
+        <div ref={footRef} className="relative shrink-0 md:absolute md:bottom-0 md:left-0 md:right-0 z-30">
         {multiSelectMode ? (
           <div className="glass-bar hairline-t px-4 py-3 flex items-center justify-between gap-3">
             <span className="text-sm text-theme-secondary">已选 {selectedMsgIds.size} 条</span>

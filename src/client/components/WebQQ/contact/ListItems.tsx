@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
-import { Pin, Bell, BellOff, Archive, Ban, ChevronRight } from 'lucide-react'
+import { Pin, Bell, BellOff, Archive, Ban, ChevronRight, ChevronDown } from 'lucide-react'
 import type { FriendItem, GroupItem } from '../../../types/webqq'
 import { useWebQQStore } from '../../../stores/webqqStore'
 import { GroupMsgMask, setGroupMsgMask, getUserAvatar } from '../../../utils/webqqApi'
+import { Portal } from '../../common'
+import { useLongPress } from '../../../utils/longPress'
 
 // 保证菜单不超出屏幕
 export function useMenuPosition(x: number, y: number, menuRef: React.RefObject<HTMLDivElement>) {
@@ -54,7 +55,17 @@ interface GroupMsgMaskMenuProps {
 export const GroupMsgMaskMenu: React.FC<GroupMsgMaskMenuProps> = ({ groupCode, onClose }) => {
   const { groups, setGroups } = useWebQQStore()
   const [showSubmenu, setShowSubmenu] = useState(false)
+  const [inlineSubmenu, setInlineSubmenu] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const submenuRef = useRef<HTMLDivElement>(null)
+
+  const openSubmenu = () => {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    // 窄屏或右侧空间不足时在菜单内联展开，避免溢出屏幕
+    const needInline = window.innerWidth < 768 || (rect ? rect.right + 160 > window.innerWidth : false)
+    setInlineSubmenu(needInline)
+    setShowSubmenu(true)
+  }
 
   const handleSetMsgMask = async (msgMask: GroupMsgMask) => {
     try {
@@ -72,56 +83,77 @@ export const GroupMsgMaskMenu: React.FC<GroupMsgMaskMenuProps> = ({ groupCode, o
 
   const currentMsgMask = groups.find(g => g.groupCode === groupCode)?.msgMask
 
+  const submenuItems = (
+    <>
+      <button
+        onClick={() => handleSetMsgMask(GroupMsgMask.AllowNotify)}
+        className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
+      >
+        <Bell size={14} className="flex-shrink-0" />
+        <span className="flex-1">接收并提醒</span>
+        {currentMsgMask === GroupMsgMask.AllowNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
+      </button>
+      <button
+        onClick={() => handleSetMsgMask(GroupMsgMask.AllowNotNotify)}
+        className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
+      >
+        <BellOff size={14} className="flex-shrink-0" />
+        <span className="flex-1">接收但不提醒</span>
+        {currentMsgMask === GroupMsgMask.AllowNotNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
+      </button>
+      <button
+        onClick={() => handleSetMsgMask(GroupMsgMask.BoxNotNotify)}
+        className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
+      >
+        <Archive size={14} className="flex-shrink-0" />
+        <span className="flex-1">收进群助手</span>
+        {currentMsgMask === GroupMsgMask.BoxNotNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
+      </button>
+      <button
+        onClick={() => handleSetMsgMask(GroupMsgMask.NotAllow)}
+        className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
+      >
+        <Ban size={14} className="flex-shrink-0" />
+        <span className="flex-1">屏蔽群消息</span>
+        {currentMsgMask === GroupMsgMask.NotAllow && <span className="flex-shrink-0 text-pink-500">✓</span>}
+      </button>
+    </>
+  )
+
   return (
     <div className="relative">
       <button
-        onMouseEnter={() => setShowSubmenu(true)}
+        ref={triggerRef}
+        type="button"
+        onMouseEnter={() => { if (window.innerWidth >= 768) openSubmenu() }}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (showSubmenu) setShowSubmenu(false)
+          else openSubmenu()
+        }}
         className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
       >
         <Bell size={14} className="flex-shrink-0" />
         <span className="flex-1">消息接收方式</span>
-        <ChevronRight size={14} className="flex-shrink-0" />
+        {showSubmenu && inlineSubmenu
+          ? <ChevronDown size={14} className="flex-shrink-0" />
+          : <ChevronRight size={14} className="flex-shrink-0" />}
       </button>
 
       {showSubmenu && (
-        <div
-          ref={submenuRef}
-          className="absolute left-full top-0 ml-1 bg-popup r-control glass-pop origin-top-left py-1 min-w-[140px] z-[10000]"
-          onMouseLeave={() => setShowSubmenu(false)}
-        >
-          <button
-            onClick={() => handleSetMsgMask(GroupMsgMask.AllowNotify)}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
+        inlineSubmenu ? (
+          <div className="pl-3 border-t border-b border-theme-divider bg-theme-item/40">
+            {submenuItems}
+          </div>
+        ) : (
+          <div
+            ref={submenuRef}
+            className="absolute left-full top-0 ml-1 bg-popup r-control glass-pop origin-top-left py-1 min-w-[140px] z-[10000]"
+            onMouseLeave={() => setShowSubmenu(false)}
           >
-            <Bell size={14} className="flex-shrink-0" />
-            <span className="flex-1">接收并提醒</span>
-            {currentMsgMask === GroupMsgMask.AllowNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
-          </button>
-          <button
-            onClick={() => handleSetMsgMask(GroupMsgMask.AllowNotNotify)}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
-          >
-            <BellOff size={14} className="flex-shrink-0" />
-            <span className="flex-1">接收但不提醒</span>
-            {currentMsgMask === GroupMsgMask.AllowNotNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
-          </button>
-          <button
-            onClick={() => handleSetMsgMask(GroupMsgMask.BoxNotNotify)}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
-          >
-            <Archive size={14} className="flex-shrink-0" />
-            <span className="flex-1">收进群助手</span>
-            {currentMsgMask === GroupMsgMask.BoxNotNotify && <span className="flex-shrink-0 text-pink-500">✓</span>}
-          </button>
-          <button
-            onClick={() => handleSetMsgMask(GroupMsgMask.NotAllow)}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-theme-item-hover flex items-center gap-2 text-theme"
-          >
-            <Ban size={14} className="flex-shrink-0" />
-            <span className="flex-1">屏蔽群消息</span>
-            {currentMsgMask === GroupMsgMask.NotAllow && <span className="flex-shrink-0 text-pink-500">✓</span>}
-          </button>
-        </div>
+            {submenuItems}
+          </div>
+        )
       )}
     </div>
   )
@@ -139,9 +171,14 @@ export const FriendListItem: React.FC<FriendListItemProps> = ({ friend, isSelect
   const menuRef = useRef<HTMLDivElement>(null)
   const menuPosition = useMenuPosition(contextMenu?.x || 0, contextMenu?.y || 0, menuRef)
 
+  const longPress = useLongPress({
+    onLongPress: (point) => setContextMenu({ x: point.clientX, y: point.clientY }),
+  })
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    if (longPress.wasRecentlyTriggered()) return
     setContextMenu({ x: e.clientX, y: e.clientY })
   }
 
@@ -167,9 +204,13 @@ export const FriendListItem: React.FC<FriendListItemProps> = ({ friend, isSelect
   return (
     <>
       <div
-        onClick={onClick}
+        onClick={() => {
+          if (longPress.wasRecentlyTriggered()) return
+          onClick()
+        }}
         onContextMenu={handleContextMenu}
-        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+        {...longPress.handlers}
+        className={`webqq-longpress flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
           isSelected ? 'bg-pink-500/20' : 'hover:bg-theme-item-hover'
         }`}
       >
@@ -196,27 +237,28 @@ export const FriendListItem: React.FC<FriendListItemProps> = ({ friend, isSelect
         </div>
       </div>
 
-      {contextMenu && createPortal(
-        <div
-          ref={menuRef}
-          className="fixed glass glass-thick r-control glass-pop origin-top-left py-1 min-w-[120px] z-[9999]"
-          style={{
-            left: `${menuPosition.left}px`,
-            top: `${menuPosition.top}px`,
-            opacity: menuPosition.ready ? 1 : 0,
-            pointerEvents: menuPosition.ready ? 'auto' : 'none'
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={handlePin}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2 text-theme"
+      {contextMenu && (
+        <Portal>
+          <div
+            ref={menuRef}
+            className="fixed glass glass-thick r-control glass-pop origin-top-left py-1 min-w-[120px] z-[9999]"
+            style={{
+              left: `${menuPosition.left}px`,
+              top: `${menuPosition.top}px`,
+              opacity: menuPosition.ready ? 1 : 0,
+              pointerEvents: menuPosition.ready ? 'auto' : 'none'
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <Pin size={14} className="flex-shrink-0" />
-            <span className="flex-1">{friend.topTime && friend.topTime !== '0' ? '取消置顶' : '置顶'}</span>
-          </button>
-        </div>,
-        document.body
+            <button
+              onClick={handlePin}
+              className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2 text-theme"
+            >
+              <Pin size={14} className="flex-shrink-0" />
+              <span className="flex-1">{friend.topTime && friend.topTime !== '0' ? '取消置顶' : '置顶'}</span>
+            </button>
+          </div>
+        </Portal>
       )}
     </>
   )
@@ -237,9 +279,14 @@ export const GroupListItem: React.FC<GroupListItemProps> = ({ group, isSelected,
   const menuRef = useRef<HTMLDivElement>(null)
   const menuPosition = useMenuPosition(contextMenu?.x || 0, contextMenu?.y || 0, menuRef)
 
+  const longPress = useLongPress({
+    onLongPress: (point) => setContextMenu({ x: point.clientX, y: point.clientY }),
+  })
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    if (longPress.wasRecentlyTriggered()) return
     setContextMenu({ x: e.clientX, y: e.clientY })
   }
 
@@ -267,9 +314,13 @@ export const GroupListItem: React.FC<GroupListItemProps> = ({ group, isSelected,
   return (
     <>
       <div
-        onClick={onClick}
+        onClick={() => {
+          if (longPress.wasRecentlyTriggered()) return
+          onClick()
+        }}
         onContextMenu={handleContextMenu}
-        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+        {...longPress.handlers}
+        className={`webqq-longpress flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
           isSelected
             ? 'bg-pink-500/20'
             : showPinnedStyle && group.isTop
@@ -298,29 +349,30 @@ export const GroupListItem: React.FC<GroupListItemProps> = ({ group, isSelected,
         </div>
       </div>
 
-      {contextMenu && createPortal(
-        <div
-          ref={menuRef}
-          className="fixed glass glass-thick r-control glass-pop origin-top-left py-1 min-w-[160px] z-[9999]"
-          style={{
-            left: `${menuPosition.left}px`,
-            top: `${menuPosition.top}px`,
-            opacity: menuPosition.ready ? 1 : 0,
-            pointerEvents: menuPosition.ready ? 'auto' : 'none'
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={handlePin}
-            className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2 text-theme"
+      {contextMenu && (
+        <Portal>
+          <div
+            ref={menuRef}
+            className="fixed glass glass-thick r-control glass-pop origin-top-left py-1 min-w-[160px] z-[9999]"
+            style={{
+              left: `${menuPosition.left}px`,
+              top: `${menuPosition.top}px`,
+              opacity: menuPosition.ready ? 1 : 0,
+              pointerEvents: menuPosition.ready ? 'auto' : 'none'
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <Pin size={14} className="flex-shrink-0" />
-            <span className="flex-1">{group.isTop ? '取消置顶' : '置顶'}</span>
-          </button>
+            <button
+              onClick={handlePin}
+              className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2 text-theme"
+            >
+              <Pin size={14} className="flex-shrink-0" />
+              <span className="flex-1">{group.isTop ? '取消置顶' : '置顶'}</span>
+            </button>
 
-          <GroupMsgMaskMenu groupCode={group.groupCode} onClose={closeContextMenu} />
-        </div>,
-        document.body
+            <GroupMsgMaskMenu groupCode={group.groupCode} onClose={closeContextMenu} />
+          </div>
+        </Portal>
       )}
     </>
   )

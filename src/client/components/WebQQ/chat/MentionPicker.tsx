@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Crown, Shield, Loader2 } from 'lucide-react'
 import type { GroupMemberItem } from '../../../types/webqq'
+import { markScrolling } from '../../../utils/scrollbar'
 
 interface MentionPickerProps {
   members: GroupMemberItem[]
@@ -87,7 +88,7 @@ export const MentionPicker: React.FC<MentionPickerProps> = ({
     <div
       ref={containerRef}
       className="absolute z-50 glass glass-thick glass-dense r-card glass-pop origin-bottom-left overflow-hidden"
-      style={{ bottom: '100%', left: 0, marginBottom: 8, minWidth: 240, maxWidth: 300 }}
+      style={{ bottom: '100%', left: 0, marginBottom: 8, minWidth: 240, maxWidth: 'min(300px, calc(100vw - 1.5rem))' }}
     >
       {loading ? (
         <div className="flex items-center justify-center py-4">
@@ -98,7 +99,7 @@ export const MentionPicker: React.FC<MentionPickerProps> = ({
           {query ? '没有匹配的成员' : '暂无成员'}
         </div>
       ) : (
-        <div className="max-h-[200px] overflow-y-auto py-1">
+        <div className="max-h-[200px] overflow-y-auto py-1 webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
           {filteredMembers.map((member, index) => (
             <div
               key={member.uid}

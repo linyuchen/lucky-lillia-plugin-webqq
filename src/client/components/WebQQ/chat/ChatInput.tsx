@@ -269,7 +269,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
   return (
     <div className="glass-bar hairline-t">
       {replyTo && (
-        <div className="px-4 py-2 hairline-b bg-theme-item">
+        <div className="px-2.5 md:px-4 py-1.5 md:py-2 hairline-b bg-theme-item">
           <div className="flex items-center gap-2">
             <Reply size={16} className="text-pink-500 flex-shrink-0" />
             <div className="flex-1 min-w-0 text-sm text-theme-secondary truncate">
@@ -286,21 +286,21 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
         </div>
       )}
 
-      <div className="px-4 pt-0.5 pb-3">
-        <div className="flex items-center gap-1 mb-2 relative">
+      <div className="px-2.5 md:px-4 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:pb-3">
+        <div className="flex items-center gap-1 mb-1.5 md:mb-2 relative">
           <button
             ref={emojiButtonRef}
             type="button"
             onClick={() => setShowEmojiPicker(v => !v)}
-            className={`p-2 rounded-lg transition-colors ${showEmojiPicker ? 'text-pink-500 bg-pink-50 dark:bg-pink-900/30' : 'text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30'}`}
+            className={`p-1.5 md:p-2 rounded-lg transition-colors ${showEmojiPicker ? 'text-pink-500 bg-pink-50 dark:bg-pink-900/30' : 'text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30'}`}
             title="表情"
           >
             <Smile size={18} />
           </button>
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="图片">
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1.5 md:p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="图片">
             <ImageIcon size={18} />
           </button>
-          <button type="button" onClick={() => fileUploadInputRef.current?.click()} className="p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="文件">
+          <button type="button" onClick={() => fileUploadInputRef.current?.click()} className="p-1.5 md:p-2 text-theme-muted hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors" title="文件">
             <Paperclip size={18} />
           </button>
           {showEmojiPicker && (
@@ -339,7 +339,12 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>((props, ref) =
               onClose={handleMentionClose}
             />
           )}
-          <button onClick={handleSend} disabled={!hasContent} className="p-2.5 bg-pink-500 text-white rounded-full hover:bg-pink-600 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0">
+          <button
+            onClick={handleSend}
+            disabled={!hasContent}
+            className="hidden md:flex items-center justify-center p-2.5 bg-pink-500 text-white rounded-full hover:bg-pink-600 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+            title="发送"
+          >
             <Send size={20} />
           </button>
         </div>

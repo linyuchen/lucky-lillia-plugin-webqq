@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Reply, Repeat2, Trash2, AtSign, Hand, User, UserMinus, VolumeX, Award, Smile, Shield, ShieldOff, Star, Forward, ListChecks, Download } from 'lucide-react'
 import type { RawMessage, GroupMemberItem } from '../../../types/webqq'
 import { getSelfUid, recallMessage, sendPoke, setMemberAdmin, addFavEmojiFromUrl, downloadImageByUrl } from '../../../utils/webqqApi'
 import { clearFavEmojiCache } from '../../../utils/favEmojiStore'
-import { showToast } from '../../common'
+import { showToast, Portal } from '../../common'
 
 // 保证菜单不超出屏幕
 function useMenuPosition(x: number, y: number, menuRef: React.RefObject<HTMLDivElement>) {
@@ -138,8 +137,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     }
   }
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-40" onClick={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
       <div
         ref={menuRef}
@@ -220,8 +219,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           </button>
         )}
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 
@@ -289,8 +287,8 @@ export const AvatarContextMenu: React.FC<AvatarContextMenuProps> = ({
     }
   }
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-40" onClick={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
       <div
         ref={menuRef}
@@ -363,7 +361,6 @@ export const AvatarContextMenu: React.FC<AvatarContextMenuProps> = ({
           </button>
         )}
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }

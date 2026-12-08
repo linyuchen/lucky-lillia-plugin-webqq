@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import { X, Search, Loader2 } from 'lucide-react'
 import { useWebQQStore } from '../../../stores/webqqStore'
+import { Portal } from '../../common'
+import { markScrolling } from '../../../utils/scrollbar'
 
 export interface ForwardTarget {
   chatType: number
@@ -54,8 +55,8 @@ const ForwardTargetPicker: React.FC<ForwardTargetPickerProps> = ({ count, onSele
     return candidates.filter(t => t.name.toLowerCase().includes(q) || t.peerId.includes(q))
   }, [candidates, query])
 
-  return createPortal(
-    <>
+  return (
+    <Portal>
       <div className="fixed inset-0 z-[60] bg-black/40" onClick={sending ? undefined : onClose} />
       <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop w-[360px] max-w-[92vw] max-h-[70vh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-theme-divider">
@@ -76,7 +77,7 @@ const ForwardTargetPicker: React.FC<ForwardTargetPickerProps> = ({ count, onSele
             />
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto py-1 relative">
+        <div className="flex-1 overflow-y-auto py-1 relative webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
           {sending && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-[rgb(var(--glass-tint)/0.6)]">
               <Loader2 size={24} className="animate-spin text-pink-500" />
@@ -108,8 +109,7 @@ const ForwardTargetPicker: React.FC<ForwardTargetPickerProps> = ({ count, onSele
           )}
         </div>
       </div>
-    </>,
-    document.body
+    </Portal>
   )
 }
 
