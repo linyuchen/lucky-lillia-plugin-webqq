@@ -21,7 +21,7 @@
   "license": "GPL-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LuckyLilliaDev/lucky-lillia-plugin-webqq.git"
+    "url": "git+https://github.com/linyuchen/lucky-lillia-plugin-webqq.git"
   },
   "engines": {
     "node": ">=22.15"
