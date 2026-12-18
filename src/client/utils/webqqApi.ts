@@ -49,8 +49,9 @@ export function getGroupAvatar(groupCode: string): string {
   return `https://p.qlogo.cn/gh/${groupCode}/${groupCode}/640/`
 }
 
-export async function getImageRkey(): Promise<{ private_rkey: string; group_rkey: string }> {
-  const response = await apiFetch<{ private_rkey: string; group_rkey: string }>('/api/webqq/rkey')
+export async function getImageRkey(refresh = false): Promise<{ private_rkey: string; group_rkey: string }> {
+  const path = refresh ? '/api/webqq/rkey?refresh=1' : '/api/webqq/rkey'
+  const response = await apiFetch<{ private_rkey: string; group_rkey: string }>(path)
   if (!response.success) {
     throw new Error(response.message || '获取 rkey 失败')
   }

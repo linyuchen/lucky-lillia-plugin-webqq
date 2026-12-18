@@ -29,13 +29,14 @@
     box-shadow: none !important;
     border: none !important;
     background: transparent !important;
-    backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 
   .webqq-shell::before,
   .webqq-shell::after,
-  .webqq-shell > canvas.ll-lens {
+  .webqq-shell > canvas.ll-lens,
+  .webqq-shell > canvas.lg-optics {
     display: none !important;
   }
 

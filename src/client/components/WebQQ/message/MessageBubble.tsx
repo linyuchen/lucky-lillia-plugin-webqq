@@ -110,9 +110,9 @@ const renderGrayTipItemsSync = (items: any[], selfUid: string | null, selfUin: s
         <img
           key={keyIndex++}
           src={item.src}
-          alt=""
+          alt={item.alt || ''}
           referrerPolicy="no-referrer"
-          className="inline-block w-4 h-4 mx-0.5 align-text-bottom"
+          className="inline-block h-5 w-auto max-w-28 mx-1 align-middle object-contain"
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
         />,
       )

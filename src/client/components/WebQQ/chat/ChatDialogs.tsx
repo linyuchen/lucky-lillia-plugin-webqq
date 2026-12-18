@@ -23,8 +23,8 @@ export const MuteDialog: React.FC<{
   return (
     <Portal>
       <div className="fixed inset-0 z-50 bg-black/30" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[340px] max-w-[calc(100vw-2rem)]">
-        <h3 className="text-lg font-medium text-theme mb-4">禁言 {name}</h3>
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-4 md:p-6 w-[340px] max-w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto">
+        <h3 className="text-lg font-medium text-theme mb-4 break-words [overflow-wrap:anywhere]">禁言 {name}</h3>
         <div className="mb-4">
           <p className="text-sm text-theme-secondary mb-3">设置禁言时长：</p>
           <div className="grid grid-cols-4 gap-2">
@@ -77,24 +77,24 @@ export const MuteDialog: React.FC<{
             最长29天23小时59分59秒
           </p>
         </div>
-        <div className="flex justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button 
             onClick={() => onMute(0)} 
-            className="px-4 py-2 text-sm text-green-500 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
+            className="px-3 py-2 text-sm text-green-500 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             解除禁言
           </button>
-          <div className="flex gap-2">
+          <div className="flex gap-2 ml-auto shrink-0">
             <button 
               onClick={onClose} 
-              className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors"
+              className="px-3 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               取消
             </button>
             <button 
               onClick={handleConfirm}
               disabled={totalSeconds === 0}
-              className="px-4 py-2 text-sm bg-orange-500 text-white hover:bg-orange-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-2 text-sm bg-orange-500 text-white hover:bg-orange-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               确认禁言
             </button>
@@ -114,16 +114,16 @@ export const KickConfirmDialog: React.FC<{
   return (
     <Portal>
       <div className="fixed inset-0 z-50 bg-black/50" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-4 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
         <h3 className="text-lg font-medium text-theme mb-4">确认踢出</h3>
-        <p className="text-theme-secondary mb-6">
+        <p className="text-theme-secondary mb-6 break-words [overflow-wrap:anywhere]">
           确定要将 <span className="font-medium text-theme">{name}</span> 移出群 <span className="font-medium text-theme">{groupName}</span> 吗？
         </p>
         <div className="flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors whitespace-nowrap shrink-0">
             取消
           </button>
-          <button onClick={onConfirm} className="px-4 py-2 text-sm bg-red-500 text-white hover:bg-red-600 rounded-lg transition-colors">
+          <button onClick={onConfirm} className="px-4 py-2 text-sm bg-red-500 text-white hover:bg-red-600 rounded-lg transition-colors whitespace-nowrap shrink-0">
             确认踢出
           </button>
         </div>
@@ -142,9 +142,9 @@ export const TitleDialog: React.FC<{
   return (
     <Portal>
       <div className="fixed inset-0 z-50 bg-black/30" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-4 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
         <h3 className="text-lg font-medium text-theme mb-4">设置头衔</h3>
-        <p className="text-sm text-theme-secondary mb-3">为 {name} 设置专属头衔：</p>
+        <p className="text-sm text-theme-secondary mb-3 break-words [overflow-wrap:anywhere]">为 {name} 设置专属头衔：</p>
         <input
           type="text"
           maxLength={12}
@@ -161,12 +161,12 @@ export const TitleDialog: React.FC<{
         />
         <p className="text-xs text-theme-secondary mt-2">中文最多6字，英文最多12字，按回车确认</p>
         <div className="flex justify-end gap-2 mt-4">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors whitespace-nowrap shrink-0">
             取消
           </button>
           <button 
             onClick={() => onConfirm(title.trim())}
-            className="px-4 py-2 text-sm bg-pink-500 text-white hover:bg-pink-600 rounded-lg transition-colors"
+            className="px-4 py-2 text-sm bg-pink-500 text-white hover:bg-pink-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             确认
           </button>

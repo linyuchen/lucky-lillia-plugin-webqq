@@ -136,7 +136,7 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
       <div
         ref={cardRef}
         className="fixed z-50 r-card overflow-hidden bg-popup glass-pop origin-top-left"
-        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100vh - 40px)' }}
+        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100dvh - 40px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
@@ -182,7 +182,7 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
               </div>
             </div>
 
-            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100vh - 40px - 120px)' }}>
+            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100dvh - 40px - 120px)' }}>
               {profile.signature && (
                 <div className="text-theme-secondary text-sm mb-3 bg-theme-item/50 rounded-lg px-3 py-2 max-h-24 overflow-y-auto break-words webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)}>
                   {profile.signature}
@@ -234,7 +234,7 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
                     {profile.groupTitle && (
                       <>
                         <span className="text-theme-hint">群头衔</span>
-                        <span className="text-pink-500">{profile.groupTitle}</span>
+                        <span className="text-pink-500 min-w-0 break-words">{profile.groupTitle}</span>
                       </>
                     )}
                     {profile.groupLevel !== undefined && profile.groupLevel > 0 && (
@@ -272,20 +272,20 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, loadi
                   <X size={18} />
                 </button>
               </div>
-              <p className="text-sm text-theme-secondary mb-4">
+              <p className="text-sm text-theme-secondary mb-4 break-words [overflow-wrap:anywhere]">
                 确定要删除好友 <span className="font-medium text-theme">{profile.remark || profile.nickname}</span> 吗？删除后将无法恢复。
               </p>
               <div className="flex gap-2 justify-end">
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-theme-item hover:bg-theme-hover text-theme transition-colors"
+                  className="px-3 py-1.5 text-sm rounded-lg bg-theme-item hover:bg-theme-hover text-theme transition-colors whitespace-nowrap shrink-0"
                   disabled={deleting}
                 >
                   取消
                 </button>
                 <button
                   onClick={handleDeleteFriend}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 text-sm rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
                   disabled={deleting}
                 >
                   {deleting && <Loader2 size={14} className="animate-spin" />}

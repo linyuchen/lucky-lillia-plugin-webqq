@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Users, Loader2, ArrowLeft, ArrowDown, FolderOpen, Forward, X } from 'lucide-react'
 import { Slot } from '@luckylillia-dev/plugin-sdk/webui'
 import type { ChatSession, RawMessage } from '../../types/webqq'
 import { getMessages, getSelfUid, getSelfUin, getUserProfile, UserProfile, kickGroupMember, getGroupProfile, GroupProfile, quitGroup, muteGroupMember, setMemberTitle, forwardSingleMessage, forwardMultiMessages, repeatMessage } from '../../utils/webqqApi'
 import { useWebQQStore, hasVisitedChat, markChatVisited } from '../../stores/webqqStore'
-import { getCachedMessages, setCachedMessages, appendCachedMessage, removeCachedMessage, updateCachedMessageEmojiReaction } from '../../utils/messageDb'
+import { getCachedMessages, setCachedMessages, appendCachedMessage, removeCachedMessage, updateCachedMessageEmojiReaction, mergeMessagesById } from '../../utils/messageDb'
 import { assetUrl } from '../../context'
 import { markScrolling } from '../../utils/scrollbar'
-import { showToast } from '../common'
+import { showToast, Portal } from '../common'
 
 import { UserProfileCard } from './profile/UserProfileCard'
 import { GroupProfileCard } from './profile/GroupProfileCard'
@@ -579,11 +578,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
       console.log('[ChatWindow] Valid messages:', validMessages.length)
 
       setMessages(prev => {
-        const existingIds = new Set(prev.map(m => m.msgId))
-        const newMsgs = validMessages.filter(m => !existingIds.has(m.msgId))
-        const merged = beforeMsgSeq ? [...newMsgs, ...prev] : [...prev, ...newMsgs]
-        merged.sort((a, b) => Number(a.msgTime) - Number(b.msgTime))
-        console.log('[ChatWindow] Merged messages:', merged.length, 'new:', newMsgs.length)
+        const merged = mergeMessagesById(prev, validMessages)
+        console.log('[ChatWindow] Merged messages:', merged.length, 'fetched:', validMessages.length)
         setCachedMessages(requestChatType, requestPeerId, merged)
         return merged
       })
@@ -638,11 +634,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
 
       if (hasOverlap || cachedMessages.length === 0) {
         console.log('[ChatWindow] Has overlap with cache, merging directly')
-        const merged = [...cachedMessages, ...latestMessages]
-        const uniqueMessages = merged.filter((msg, index, arr) =>
-          arr.findIndex(m => m.msgId === msg.msgId) === index
-        )
-        uniqueMessages.sort((a, b) => Number(a.msgTime) - Number(b.msgTime))
+        const uniqueMessages = mergeMessagesById(cachedMessages, latestMessages)
         setMessages(uniqueMessages)
         setCachedMessages(requestChatType, requestPeerId, uniqueMessages)
         setHasMore(result.hasMore)
@@ -681,11 +673,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
           }
         }
 
-        const merged = [...cachedMessages, ...allNewMessages]
-        const uniqueMessages = merged.filter((msg, index, arr) =>
-          arr.findIndex(m => m.msgId === msg.msgId) === index
-        )
-        uniqueMessages.sort((a, b) => Number(a.msgTime) - Number(b.msgTime))
+        const uniqueMessages = mergeMessagesById(cachedMessages, allNewMessages)
         setMessages(uniqueMessages)
         setCachedMessages(requestChatType, requestPeerId, uniqueMessages)
         setHasMore(hasMore)
@@ -1071,12 +1059,12 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
 
         <div ref={footRef} className="relative shrink-0 md:absolute md:bottom-0 md:left-0 md:right-0 z-30">
         {multiSelectMode ? (
-          <div className="glass-bar hairline-t px-4 py-3 flex items-center justify-between gap-3">
-            <span className="text-sm text-theme-secondary">已选 {selectedMsgIds.size} 条</span>
-            <div className="flex items-center gap-2">
+          <div className="glass-bar hairline-t px-3 md:px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3 flex items-center justify-between gap-2 md:gap-3">
+            <span className="text-sm text-theme-secondary min-w-0 truncate">已选 {selectedMsgIds.size} 条</span>
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={exitMultiSelect}
-                className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors"
+                className="px-3 md:px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors whitespace-nowrap shrink-0"
               >
                 取消
               </button>
@@ -1087,9 +1075,9 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
                   setForwardPicker({ single: false, msgSeqs: seqs })
                 }}
                 disabled={selectedMsgIds.size === 0}
-                className="px-4 py-1.5 text-sm gradient-primary text-white rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all"
+                className="px-3 md:px-4 py-1.5 text-sm gradient-primary text-white rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
               >
-                <Forward size={15} /> 转发 ({selectedMsgIds.size})
+                <Forward size={15} className="shrink-0" /> 转发 ({selectedMsgIds.size})
               </button>
             </div>
           </div>
@@ -1268,19 +1256,18 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ session, onShowMembers, onShowF
         />
       )}
 
-      {jumpConfirm && createPortal(
-        <>
+      {jumpConfirm && (
+        <Portal>
           <div className="fixed inset-0 z-[60] bg-black/40" onClick={() => setJumpConfirm(null)} />
-          <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 w-80 max-w-[90vw]">
+          <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-4 sm:p-5 w-80 max-w-[90vw]">
             <div className="font-medium text-theme mb-2">转发成功</div>
-            <div className="text-sm text-theme-secondary mb-4 break-all">是否跳转到「{jumpConfirm.name}」？</div>
+            <div className="text-sm text-theme-secondary mb-4 break-words [overflow-wrap:anywhere]">是否跳转到「{jumpConfirm.name}」？</div>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setJumpConfirm(null)} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors">留在当前</button>
-              <button onClick={handleJumpToTarget} className="px-4 py-1.5 text-sm btn-primary transition-all">跳转过去</button>
+              <button onClick={() => setJumpConfirm(null)} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors whitespace-nowrap shrink-0">留在当前</button>
+              <button onClick={handleJumpToTarget} className="px-4 py-1.5 text-sm btn-primary transition-all whitespace-nowrap shrink-0">跳转过去</button>
             </div>
           </div>
-        </>,
-        document.body
+        </Portal>
       )}
     </SelfReactionContext.Provider>
     </MultiSelectContext.Provider>

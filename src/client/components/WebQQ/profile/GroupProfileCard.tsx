@@ -83,7 +83,7 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
       <div
         ref={cardRef}
         className="fixed z-50 r-card overflow-hidden bg-popup glass-pop origin-top-left"
-        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100vh - 40px)' }}
+        style={{ left: adjustedPosition.left, top: adjustedPosition.top, width: 'min(320px, calc(100vw - 20px))', maxHeight: 'calc(100dvh - 40px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
@@ -119,7 +119,7 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
               </div>
             </div>
             
-            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100vh - 40px - 140px)' }}>
+            <div className="p-4 overflow-y-auto webqq-scroll" onScroll={(e) => markScrolling(e.currentTarget)} style={{ maxHeight: 'calc(100dvh - 40px - 140px)' }}>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <span className="text-theme-hint flex items-center gap-1"><Users size={14} />成员</span>
                 <span className="text-theme">
@@ -179,11 +179,11 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
       {showConfirm && profile && (
         <>
           <div className="fixed inset-0 z-[60] bg-black/50" onClick={() => setShowConfirm(false)} />
-          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-5 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
+          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass glass-thick r-panel glass-pop p-4 md:p-6 w-[320px] max-w-[calc(100vw-2rem)]">
             <h3 className="text-lg font-medium text-theme mb-4">
               {isOwner ? '确认解散群聊' : '确认退出群聊'}
             </h3>
-            <p className="text-theme-secondary mb-6">
+            <p className="text-theme-secondary mb-6 break-words [overflow-wrap:anywhere]">
               {isOwner 
                 ? <>确定要解散群 <span className="font-medium text-theme">{profile.groupName}</span> 吗？此操作不可撤销，所有群成员将被移出。</>
                 : <>确定要退出群 <span className="font-medium text-theme">{profile.groupName}</span> 吗？</>
@@ -192,13 +192,13 @@ export const GroupProfileCard: React.FC<GroupProfileCardProps> = ({ profile, loa
             <div className="flex justify-end gap-3">
               <button 
                 onClick={() => setShowConfirm(false)} 
-                className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors"
+                className="px-4 py-2 text-sm text-theme-secondary hover:bg-theme-item rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 取消
               </button>
               <button 
                 onClick={handleConfirmQuit}
-                className="px-4 py-2 text-sm bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
+                className="px-4 py-2 text-sm bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 {isOwner ? '确认解散' : '确认退出'}
               </button>

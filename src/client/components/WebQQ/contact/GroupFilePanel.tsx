@@ -276,8 +276,8 @@ const GroupFilePanel: React.FC<GroupFilePanelProps> = ({ groupCode, onClose, loc
             placeholder="文件夹名称"
             className="flex-1 min-w-0 px-2 py-1 text-sm bg-theme-input border border-theme-input rounded focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500/50 text-theme"
           />
-          <button onClick={submitCreateFolder} className="text-sm text-pink-500 hover:text-pink-600">确定</button>
-          <button onClick={() => setCreatingFolder(false)} className="text-sm text-theme-hint hover:text-theme">取消</button>
+          <button onClick={submitCreateFolder} className="text-sm text-pink-500 hover:text-pink-600 whitespace-nowrap shrink-0">确定</button>
+          <button onClick={() => setCreatingFolder(false)} className="text-sm text-theme-hint hover:text-theme whitespace-nowrap shrink-0">取消</button>
         </div>
       )}
 
@@ -286,8 +286,8 @@ const GroupFilePanel: React.FC<GroupFilePanelProps> = ({ groupCode, onClose, loc
         {loading ? (
           <div className="flex items-center justify-center h-32"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center h-32 gap-2">
-            <p className="text-sm text-red-500">{error}</p>
+          <div className="flex flex-col items-center justify-center h-32 gap-2 px-4 text-center">
+            <p className="text-sm text-red-500 break-words [overflow-wrap:anywhere]">{error}</p>
             <button onClick={load} className="text-sm text-pink-500 hover:text-pink-600">重试</button>
           </div>
         ) : folders.length === 0 && files.length === 0 ? (
@@ -358,40 +358,44 @@ const GroupFilePanel: React.FC<GroupFilePanelProps> = ({ groupCode, onClose, loc
       </div>
 
       {renameTarget && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
-          <div className="glass glass-thick r-panel glass-pop p-5 w-80 max-w-[90vw]">
-            <div className="font-medium text-theme mb-3">重命名{renameTarget.type === 'folder' ? '文件夹' : '文件'}</div>
-            <input
-              autoFocus
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') setRenameTarget(null) }}
-              className="w-full px-3 py-2 text-sm bg-theme-input border border-theme-input rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500/50 text-theme"
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button onClick={() => setRenameTarget(null)} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors">取消</button>
-              <button onClick={submitRename} className="px-4 py-1.5 text-sm btn-primary transition-all">确定</button>
+        <Portal>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3">
+            <div className="glass glass-thick r-panel glass-pop p-4 sm:p-5 w-80 max-w-[90vw]">
+              <div className="font-medium text-theme mb-3">重命名{renameTarget.type === 'folder' ? '文件夹' : '文件'}</div>
+              <input
+                autoFocus
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') setRenameTarget(null) }}
+                className="w-full px-3 py-2 text-sm bg-theme-input border border-theme-input rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500/50 text-theme"
+              />
+              <div className="flex justify-end gap-2 mt-4">
+                <button onClick={() => setRenameTarget(null)} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors whitespace-nowrap shrink-0">取消</button>
+                <button onClick={submitRename} className="px-4 py-1.5 text-sm btn-primary transition-all whitespace-nowrap shrink-0">确定</button>
+              </div>
             </div>
           </div>
-        </div>
+        </Portal>
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
-          <div className="glass glass-thick r-panel glass-pop p-5 w-80 max-w-[90vw]">
-            <div className="font-medium text-theme mb-2">删除{deleteTarget.type === 'folder' ? '文件夹' : '文件'}</div>
-            <div className="text-sm text-theme-secondary mb-4 break-all">
-              确定删除{deleteTarget.type === 'folder' ? '文件夹' : '文件'}「{deleteTarget.name}」
-              {deleteTarget.type === 'folder' ? '及其中所有文件？' : '？'}此操作不可撤销。
-            </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDeleteTarget(null)} disabled={deleting} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors disabled:opacity-50">取消</button>
-              <button onClick={confirmDelete} disabled={deleting} className="px-4 py-1.5 text-sm bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5">
-                {deleting && <Loader2 size={14} className="animate-spin" />}删除
-              </button>
+        <Portal>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3">
+            <div className="glass glass-thick r-panel glass-pop p-4 sm:p-5 w-80 max-w-[90vw]">
+              <div className="font-medium text-theme mb-2">删除{deleteTarget.type === 'folder' ? '文件夹' : '文件'}</div>
+              <div className="text-sm text-theme-secondary mb-4 break-words [overflow-wrap:anywhere]">
+                确定删除{deleteTarget.type === 'folder' ? '文件夹' : '文件'}「{deleteTarget.name}」
+                {deleteTarget.type === 'folder' ? '及其中所有文件？' : '？'}此操作不可撤销。
+              </div>
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setDeleteTarget(null)} disabled={deleting} className="px-4 py-1.5 text-sm text-theme-hint hover:text-theme transition-colors disabled:opacity-50 whitespace-nowrap shrink-0">取消</button>
+                <button onClick={confirmDelete} disabled={deleting} className="px-4 py-1.5 text-sm bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                  {deleting && <Loader2 size={14} className="animate-spin" />}删除
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </Portal>
       )}
 
       {/* Portal 到 body: 面板有 backdrop-blur, fixed 会相对它定位而不是视口 */}

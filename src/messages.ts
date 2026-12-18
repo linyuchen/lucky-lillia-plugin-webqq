@@ -20,7 +20,14 @@ function isSelfEchoTimeout(e: unknown): boolean {
   return e instanceof Error && e.message.includes('waitForSelfEcho timeout')
 }
 
-// 手表老式图没有内嵌 URL, 按 md5 + 老 fileId 现取带 rkey 的 URL 回填 originImageUrl。rkey 约 57 分钟有效,
+function hasValidOriginImageUrl(raw: string | undefined): boolean {
+  const trimmed = raw?.trim() || ''
+  if (!trimmed) return false
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true
+  return trimmed.startsWith('/') && !/^\/[?&]/.test(trimmed)
+}
+
+// 手表老式图及裸查询串(&rkey=...)没有可用路径, 按 md5 + 老 fileId 现取带 rkey 的 URL 回填 originImageUrl。rkey 约 57 分钟有效,
 // 过期靠 FE onError 重取
 export async function resolveWatchPicUrls(ctx: Context, message: RawMessage): Promise<void> {
   const ntFileApi = ctx.get('ntFileApi' as never) as Context['ntFileApi'] | undefined
@@ -30,7 +37,11 @@ export async function resolveWatchPicUrls(ctx: Context, message: RawMessage): Pr
   const isGroup = message.chatType === ChatType.Group
   await Promise.all((message.elements ?? []).map(async (elem) => {
     const pic = elem.picElement
-    if (!pic || pic.originImageUrl || !pic.md5HexStr || !pic.fileUuid) return
+    if (!pic || hasValidOriginImageUrl(pic.originImageUrl) || !pic.md5HexStr) return
+    if (!pic.fileUuid) {
+      pic.originImageUrl = `https://gchat.qpic.cn/gchatpic_new/0/0-0-${pic.md5HexStr.toUpperCase()}/0`
+      return
+    }
     const url = await ntFileApi.getImageUrl('', pic.md5HexStr, { fileUuid: pic.fileUuid, isGroup, peerUid })
     if (url) pic.originImageUrl = url
   }))
@@ -628,14 +639,19 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
         return c.json({ success: false, message: '不允许下载此域名的图片' }, 403)
       }
 
-      // 没有 rkey 会 403
-      if (!url.includes('rkey=') && (parsedUrl.hostname.includes('multimedia.nt.qq.com.cn') || parsedUrl.hostname.includes('gchat.qpic.cn'))) {
+      // 没有 rkey 会 403；旧消息可能携带过期 rkey，优先替换为最新 rkey
+      if (parsedUrl.hostname.includes('multimedia.nt.qq.com.cn') || parsedUrl.hostname.includes('gchat.qpic.cn')) {
         try {
           const appid = parsedUrl.searchParams.get('appid')
           if (appid && ['1406', '1407'].includes(appid)) {
             const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey()
-            const rkey = appid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
-            if (rkey) url = url + rkey
+            const rawRkey = appid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
+            const value = rawRkey?.trim().replace(/^[?&]+/, '').replace(/^rkey=/, '')
+            if (value) {
+              url = /[?&]rkey=/.test(url)
+                ? url.replace(/([?&])rkey=[^&#]*/, `$1rkey=${value}`)
+                : `${url}${url.includes('?') ? '&' : '?'}rkey=${value}`
+            }
           }
         } catch (e) {
           ctx.logger.warn('add-from-url 添加 rkey 失败:', e)

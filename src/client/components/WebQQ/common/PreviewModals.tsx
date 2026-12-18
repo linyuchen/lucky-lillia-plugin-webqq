@@ -1,17 +1,24 @@
 import React, { useState, useEffect } from 'react'
 import { X, Loader2, Download } from 'lucide-react'
 import { getVideoUrl, downloadImageByUrl } from '../../../utils/webqqApi'
+import { upgradeQqImageHttps } from '../../../utils/imageUrl'
+import { useFallbackImage } from '../../../utils/useFallbackImage'
 import { showToast, Portal } from '../../common'
 
 export const ImagePreviewModal: React.FC<{ url: string | null; onClose: () => void }> = ({ url, onClose }) => {
+  const baseUrl = url ? upgradeQqImageHttps(url) : ''
+  const preview = useFallbackImage(baseUrl)
+
   if (!url) return null
+
+  const downloadTarget = preview.directUrl || baseUrl
 
   const handleDownload = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
-      // 预览 url 已拼好 rkey; 从 path 末段猜文件名, downloadImageByUrl 会按 blob 类型补扩展名
-      const name = new URL(url, location.origin).pathname.split('/').pop() || 'image'
-      await downloadImageByUrl(url, name)
+      // 预览 url 已拼好最新 rkey; 从 path 末段猜文件名, downloadImageByUrl 会按 blob 类型补扩展名
+      const name = new URL(downloadTarget, location.origin).pathname.split('/').pop() || 'image'
+      await downloadImageByUrl(downloadTarget, name)
     } catch (err) {
       showToast((err as Error).message || '下载失败', 'error')
     }
@@ -38,12 +45,29 @@ export const ImagePreviewModal: React.FC<{ url: string | null; onClose: () => vo
             <X size={22} />
           </button>
         </div>
-        <img
-          src={url}
-          alt="预览"
-          className="max-w-[94vw] max-h-[90dvh] object-contain"
-          onClick={(e) => e.stopPropagation()}
-        />
+        {preview.loading && !preview.loaded && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-white/80">
+            <Loader2 size={28} className="animate-spin" />
+          </div>
+        )}
+        {preview.error && (
+          <div className="text-white/80 text-sm px-4 py-2 rounded-lg bg-black/50" onClick={(e) => e.stopPropagation()}>
+            图片加载失败
+          </div>
+        )}
+        {preview.displaySrc && !preview.error && (
+          <img
+            ref={preview.imgRef}
+            key={preview.displaySrc}
+            src={preview.displaySrc}
+            alt="预览"
+            referrerPolicy="no-referrer"
+            className={`max-w-[94vw] max-h-[90dvh] object-contain transition-opacity ${preview.loaded ? 'opacity-100' : 'opacity-0'}`}
+            onClick={(e) => e.stopPropagation()}
+            onLoad={preview.onLoad}
+            onError={preview.onError}
+          />
+        )}
       </div>
     </Portal>
   )
@@ -94,7 +118,7 @@ export const VideoPreviewModal: React.FC<{
           </div>
         )}
         {error && (
-          <div className="text-red-400">{error}</div>
+          <div className="text-red-400 px-4 text-center max-w-[90vw] break-words [overflow-wrap:anywhere]">{error}</div>
         )}
         {url && !loading && (
           <video

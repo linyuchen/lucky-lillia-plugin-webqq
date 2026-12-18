@@ -6,7 +6,8 @@ import { assetUrl, webui } from '../../../context'
 import { slotMessage } from '../../../utils/slotMessage'
 import { translatePttToText, getAudioBlob, getForwardMessages, getPrivateFileUrl, getSelfUid, getUserAvatar } from '../../../utils/webqqApi'
 import type { ForwardMessageItem, ForwardMessageSegment } from '../../../utils/webqqApi'
-import { useImageRkeyStore } from '../../../stores/imageRkeyStore'
+import { getProxyImageUrl, resolvePicBaseUrl, upgradeQqImageHttps } from '../../../utils/imageUrl'
+import { useFallbackImage } from '../../../utils/useFallbackImage'
 import { WEBQQ_FACE_MIME, WEBQQ_IMAGE_MIME } from '../../../utils/richInputDrop'
 import { showToast } from '../common'
 import { Portal } from '../../common'
@@ -34,25 +35,7 @@ export const FileCardContext = React.createContext<{
   open: (t: { fileId: string; folderId: string }) => void
 } | null>(null)
 
-// 按 appid 拼上 rkey (跟 BE image-proxy 一致), 配合 referrerPolicy="no-referrer" 直连 CDN; rkey 来自 useImageRkeyStore
-export const getProxyImageUrl = (
-  url: string | undefined,
-  rkeys?: { privateRkey: string; groupRkey: string },
-): string => {
-  if (!url) return ''
-  if (url.startsWith('blob:')) return url
-  if (url.includes('qpic.cn') || url.includes('multimedia.nt.qq.com.cn')) {
-    if (url.includes('rkey=')) return url
-    try {
-      const appid = new URL(url).searchParams.get('appid')
-      if (appid === '1406' && rkeys?.privateRkey) return url + rkeys.privateRkey
-      if (appid === '1407' && rkeys?.groupRkey) return url + rkeys.groupRkey
-    } catch {
-    }
-    return url
-  }
-  return url
-}
+export { getProxyImageUrl }
 
 /** An element as a plugin draws it (the `webqq.message.element` slot, keyed by its type), else as WebQQ does. */
 export const MessageElementRenderer = memo<{ element: MessageElement; message?: RawMessage }>(({ element, message }) => (
@@ -66,15 +49,11 @@ export const MessageElementRenderer = memo<{ element: MessageElement; message?: 
 ))
 
 const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>(({ element, message }) => {
-  const [imageLoaded, setImageLoaded] = useState(false)
-  const [imageError, setImageError] = useState(false)
   const [videoThumbLoaded, setVideoThumbLoaded] = useState(false)
   const [videoThumbError, setVideoThumbError] = useState(false)
   const previewContext = React.useContext(ImagePreviewContext)
   const videoPreviewContext = React.useContext(VideoPreviewContext)
   const imageContextMenuContext = React.useContext(ImageContextMenuContext)
-  const privateRkey = useImageRkeyStore((s) => s.privateRkey)
-  const groupRkey = useImageRkeyStore((s) => s.groupRkey)
   const imageLongPress = useLongPress({
     disabled: !message || !element.picElement,
     onLongPress: (point) => {
@@ -82,16 +61,13 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
       imageContextMenuContext?.showMenu(point, message, element.elementId)
     },
   })
-  useEffect(() => {
-    if (element.picElement) useImageRkeyStore.getState().ensureRkey()
-  }, [element])
+  const picBaseUrl = element.picElement ? resolvePicBaseUrl(element.picElement) : ''
+  const picImage = useFallbackImage(picBaseUrl)
 
   if (element.textElement) return <span className="whitespace-pre-wrap break-all" style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{element.textElement.content}</span>
   if (element.markdownElement) return <MarkdownElement content={element.markdownElement.content} message={message} />
   if (element.picElement) {
     const pic = element.picElement
-    const url = pic.originImageUrl ? (pic.originImageUrl.startsWith('http') ? pic.originImageUrl : `https://gchat.qpic.cn${pic.originImageUrl}`) : ''
-    const proxyUrl = getProxyImageUrl(url, { privateRkey, groupRkey })
 
     const maxHeight = 200
     const maxWidth = 300
@@ -120,8 +96,8 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
         className="webqq-longpress relative rounded-lg overflow-hidden bg-theme-item cursor-pointer"
         style={{ width: displayWidth, maxWidth: '100%', aspectRatio: `${displayWidth} / ${displayHeight}` }}
         onClick={() => {
-          if (imageLongPress.wasRecentlyTriggered()) return
-          previewContext?.showPreview(proxyUrl)
+          if (imageLongPress.wasRecentlyTriggered() || !picImage.directUrl) return
+          previewContext?.showPreview(picImage.directUrl)
         }}
         onContextMenu={handleContextMenu}
         onTouchStart={(e) => {
@@ -132,31 +108,34 @@ const BuiltinElement = memo<{ element: MessageElement; message?: RawMessage }>((
         onTouchEnd={imageLongPress.handlers.onTouchEnd}
         onTouchCancel={imageLongPress.handlers.onTouchCancel}
       >
-        {!imageLoaded && !imageError && (
+        {picImage.loading && (
           <div className="absolute inset-0 flex items-center justify-center text-theme-hint">
             <Loader2 size={24} className="animate-spin" />
           </div>
         )}
-        {imageError && (
+        {picImage.error && (
           <div className="absolute inset-0 flex items-center justify-center text-theme-hint text-xs">
             图片加载失败
           </div>
         )}
-        <img
-          src={proxyUrl}
-          alt="图片"
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className={`w-full h-full object-cover transition-opacity ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-          onDragStart={(e) => {
-            if (!proxyUrl) return
-            e.dataTransfer.effectAllowed = 'copy'
-            e.dataTransfer.setData(WEBQQ_IMAGE_MIME, proxyUrl)
-            e.dataTransfer.setData('text/uri-list', proxyUrl)
-          }}
-          onLoad={() => setImageLoaded(true)}
-          onError={() => { setImageError(true); useImageRkeyStore.getState().refresh() }}
-        />
+        {picImage.displaySrc && (
+          <img
+            ref={picImage.imgRef}
+            key={picImage.displaySrc}
+            src={picImage.displaySrc}
+            alt="图片"
+            referrerPolicy="no-referrer"
+            className={`w-full h-full object-cover transition-opacity ${picImage.loaded ? 'opacity-100' : 'opacity-0'}`}
+            onDragStart={(e) => {
+              if (!picImage.directUrl) return
+              e.dataTransfer.effectAllowed = 'copy'
+              e.dataTransfer.setData(WEBQQ_IMAGE_MIME, picImage.directUrl)
+              e.dataTransfer.setData('text/uri-list', picImage.directUrl)
+            }}
+            onLoad={picImage.onLoad}
+            onError={picImage.onError}
+          />
+        )}
       </div>
     )
   }
@@ -529,11 +508,11 @@ const PttElementRenderer: React.FC<{ element: MessageElement; message?: RawMessa
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-w-full">
         {/* 语音条 */}
         <div
-          className="flex items-center gap-2 px-3 py-2 bg-green-100 dark:bg-green-900/40 rounded-full cursor-pointer hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors"
-          style={{ width }}
+          className="flex items-center gap-2 px-3 py-2 bg-green-100 dark:bg-green-900/40 rounded-full cursor-pointer hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors min-w-0"
+          style={{ width, maxWidth: 'calc(100% - 32px)' }}
           onClick={handlePlay}
           title="点击播放"
         >
@@ -572,7 +551,7 @@ const PttElementRenderer: React.FC<{ element: MessageElement; message?: RawMessa
 
       {/* 转换后的文字 */}
       {(existingText || transcribedText) && (
-        <div className={`text-sm px-3 py-1.5 fill-quiet r-control max-w-[250px] ${transcribeError ? 'text-red-500' : 'text-theme-secondary'}`}>
+        <div className={`text-sm px-3 py-1.5 fill-quiet r-control max-w-full sm:max-w-[250px] break-words [overflow-wrap:anywhere] ${transcribeError ? 'text-red-500' : 'text-theme-secondary'}`}>
           {existingText || transcribedText}
         </div>
       )}
@@ -583,33 +562,48 @@ const PttElementRenderer: React.FC<{ element: MessageElement; message?: RawMessa
 // 弹窗里用
 const ForwardSegmentRenderer: React.FC<{ segment: ForwardMessageSegment }> = ({ segment }) => {
   const previewContext = React.useContext(ImagePreviewContext)
-  const privateRkey = useImageRkeyStore((s) => s.privateRkey)
-  const groupRkey = useImageRkeyStore((s) => s.groupRkey)
-  useEffect(() => {
-    if (segment.type === 'image') useImageRkeyStore.getState().ensureRkey()
-  }, [segment])
+  const rawImageUrl = segment.type === 'image' && segment.data.url ? upgradeQqImageHttps(segment.data.url) : ''
+  const forwardImage = useFallbackImage(rawImageUrl)
 
   if (segment.type === 'text' && segment.data.text) {
     return <span className="whitespace-pre-wrap break-all" style={{ overflowWrap: 'anywhere' }}>{segment.data.text}</span>
   }
   if (segment.type === 'image' && segment.data.url) {
-    const proxyUrl = getProxyImageUrl(segment.data.url, { privateRkey, groupRkey })
+    if (forwardImage.error) {
+      return <span className="inline-flex items-center justify-center px-2 py-1 rounded bg-theme-item text-theme-hint text-xs">图片加载失败</span>
+    }
+    if (!forwardImage.displaySrc) {
+      return (
+        <span className="inline-flex items-center justify-center w-16 h-16 rounded-lg bg-theme-item text-theme-hint">
+          <Loader2 size={18} className="animate-spin" />
+        </span>
+      )
+    }
     return (
-      <img
-        src={proxyUrl}
-        alt="图片"
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className="max-w-[200px] max-h-[150px] rounded-lg cursor-pointer object-cover"
-        onDragStart={(e) => {
-          if (!proxyUrl) return
-          e.dataTransfer.effectAllowed = 'copy'
-          e.dataTransfer.setData(WEBQQ_IMAGE_MIME, proxyUrl)
-          e.dataTransfer.setData('text/uri-list', proxyUrl)
-        }}
-        onClick={() => previewContext?.showPreview(proxyUrl)}
-        onError={() => useImageRkeyStore.getState().refresh()}
-      />
+      <span className="relative inline-block rounded-lg overflow-hidden bg-theme-item align-top">
+        {forwardImage.loading && (
+          <span className="absolute inset-0 flex items-center justify-center text-theme-hint">
+            <Loader2 size={18} className="animate-spin" />
+          </span>
+        )}
+        <img
+          ref={forwardImage.imgRef}
+          key={forwardImage.displaySrc}
+          src={forwardImage.displaySrc}
+          alt="图片"
+          referrerPolicy="no-referrer"
+          className={`max-w-[200px] max-h-[150px] min-w-[48px] min-h-[48px] rounded-lg cursor-pointer object-cover transition-opacity ${forwardImage.loaded ? 'opacity-100' : 'opacity-0'}`}
+          onDragStart={(e) => {
+            if (!forwardImage.directUrl) return
+            e.dataTransfer.effectAllowed = 'copy'
+            e.dataTransfer.setData(WEBQQ_IMAGE_MIME, forwardImage.directUrl)
+            e.dataTransfer.setData('text/uri-list', forwardImage.directUrl)
+          }}
+          onClick={() => forwardImage.directUrl && previewContext?.showPreview(forwardImage.directUrl)}
+          onLoad={forwardImage.onLoad}
+          onError={forwardImage.onError}
+        />
+      </span>
     )
   }
   if (segment.type === 'face' && segment.data.faceId !== undefined) {
@@ -645,10 +639,10 @@ const NestedForwardCard: React.FC<{ resId: string; title: string }> = ({ resId, 
   return (
     <>
       <div
-        className="flex items-center gap-2 px-3 py-2 fill-quiet r-control cursor-pointer fill-quiet-hover transition-colors"
+        className="flex items-center gap-2 px-3 py-2 fill-quiet r-control cursor-pointer fill-quiet-hover transition-colors max-w-full"
         onClick={() => setShowModal(true)}
       >
-        <span className="text-sm text-theme-secondary">{title}</span>
+        <span className="text-sm text-theme-secondary min-w-0 truncate">{title}</span>
         <ChevronRight size={14} className="text-theme-hint flex-shrink-0" />
       </div>
       {showModal && <ForwardMsgModal resId={resId} title={title} onClose={() => setShowModal(false)} />}
@@ -755,13 +749,13 @@ const ForwardMsgModal: React.FC<{ resId: string; title: string; onClose: () => v
     <Portal>
       <div className="fixed inset-0 z-[9999] flex items-center justify-center scrim" onClick={onClose}>
         <div
-          className="glass glass-thick r-window glass-pop w-[90vw] max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden"
+          className="glass glass-thick r-window glass-pop w-[90vw] max-w-[480px] max-h-[80dvh] flex flex-col overflow-hidden"
           onClick={e => e.stopPropagation()}
         >
           {/* 标题栏 */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-theme-divider flex-shrink-0">
-            <span className="font-medium text-theme">{title}</span>
-            <button onClick={onClose} className="p-1 rounded-full fill-quiet-hover transition-colors">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-theme-divider flex-shrink-0">
+            <span className="font-medium text-theme min-w-0 truncate">{title}</span>
+            <button onClick={onClose} className="p-1 rounded-full fill-quiet-hover transition-colors shrink-0">
               <X size={18} className="text-theme-hint" />
             </button>
           </div>
@@ -773,7 +767,7 @@ const ForwardMsgModal: React.FC<{ resId: string; title: string; onClose: () => v
               </div>
             )}
             {error && (
-              <div className="text-center py-8 text-red-500 text-sm">{error}</div>
+              <div className="text-center py-8 text-red-500 text-sm break-words [overflow-wrap:anywhere]">{error}</div>
             )}
             {!loading && !error && messages.length === 0 && (
               <div className="text-center py-8 text-theme-hint text-sm">暂无消息</div>
@@ -786,9 +780,9 @@ const ForwardMsgModal: React.FC<{ resId: string; title: string; onClose: () => v
                   className="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-xs font-medium text-theme-secondary">{msg.senderName}</span>
-                    <span className="text-xs text-theme-hint">{formatTime(msg.time)}</span>
+                  <div className="flex items-center gap-2 mb-0.5 min-w-0">
+                    <span className="text-xs font-medium text-theme-secondary truncate min-w-0">{msg.senderName}</span>
+                    <span className="text-xs text-theme-hint shrink-0">{formatTime(msg.time)}</span>
                   </div>
                   <div className="text-sm text-theme break-words">
                     {msg.segments.map((seg, j) => <ForwardSegmentRenderer key={j} segment={seg} />)}

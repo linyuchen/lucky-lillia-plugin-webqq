@@ -229,3 +229,18 @@ export async function clearAllMessages(): Promise<void> {
     console.error('Failed to clear messages:', e)
   }
 }
+
+/**
+ * 合并缓存消息与接口新拉取的消息：同 msgId 时新拉取的数据覆盖旧缓存，
+ * 避免 IndexedDB 中陈旧的图片地址或过期 rkey 永久遮蔽新数据。
+ */
+export function mergeMessagesById(cached: RawMessage[], fresh: RawMessage[]): RawMessage[] {
+  const byId = new Map<string, RawMessage>()
+  for (const msg of cached) {
+    if (msg?.msgId) byId.set(msg.msgId, msg)
+  }
+  for (const msg of fresh) {
+    if (msg?.msgId) byId.set(msg.msgId, msg)
+  }
+  return Array.from(byId.values()).sort((a, b) => Number(a.msgTime) - Number(b.msgTime))
+}

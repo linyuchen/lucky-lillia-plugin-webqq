@@ -3,6 +3,8 @@ import { Reply, Repeat2, Trash2, AtSign, Hand, User, UserMinus, VolumeX, Award, 
 import type { RawMessage, GroupMemberItem } from '../../../types/webqq'
 import { getSelfUid, recallMessage, sendPoke, setMemberAdmin, addFavEmojiFromUrl, downloadImageByUrl } from '../../../utils/webqqApi'
 import { clearFavEmojiCache } from '../../../utils/favEmojiStore'
+import { useImageRkeyStore } from '../../../stores/imageRkeyStore'
+import { getProxyImageUrl, resolvePicBaseUrl } from '../../../utils/imageUrl'
 import { showToast, Portal } from '../../common'
 
 // 保证菜单不超出屏幕
@@ -97,15 +99,16 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     if (!contextMenu.elementId) return
     onClose()
     try {
-      // host 拼接跟 MessageElements.tsx 渲染图片时一致
+      // URL 归一化跟 MessageElements.tsx 渲染图片时一致
       const target = msg.elements.find((e: any) => e.elementId === contextMenu.elementId)
       const pic = target?.picElement
-      const rawUrl: string = pic?.originImageUrl || ''
-      if (!rawUrl) {
+      const baseUrl = resolvePicBaseUrl(pic)
+      if (!baseUrl) {
         showToast('图片地址为空，无法添加', 'error')
         return
       }
-      const url = rawUrl.startsWith('http') ? rawUrl : `https://gchat.qpic.cn${rawUrl}`
+      const { privateRkey, groupRkey } = useImageRkeyStore.getState()
+      const url = getProxyImageUrl(baseUrl, { privateRkey, groupRkey })
 
       const result = await addFavEmojiFromUrl(url)
       if (result.result === 0) {
@@ -125,12 +128,13 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     try {
       const target = msg.elements.find((e: any) => e.elementId === contextMenu.elementId)
       const pic = target?.picElement
-      const rawUrl: string = pic?.originImageUrl || ''
-      if (!rawUrl) {
+      const baseUrl = resolvePicBaseUrl(pic)
+      if (!baseUrl) {
         showToast('图片地址为空，无法下载', 'error')
         return
       }
-      const url = rawUrl.startsWith('http') ? rawUrl : `https://gchat.qpic.cn${rawUrl}`
+      const { privateRkey, groupRkey } = useImageRkeyStore.getState()
+      const url = getProxyImageUrl(baseUrl, { privateRkey, groupRkey })
       await downloadImageByUrl(url, pic?.fileName || pic?.md5HexStr)
     } catch (e) {
       showToast(e.message || '下载失败', 'error')

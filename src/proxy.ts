@@ -52,7 +52,8 @@ export function createProxyRoutes(ctx: Context): Hono {
         return c.json({ success: false, message: '缺少图片URL参数' }, 400)
       }
 
-      let url = decodeURIComponent(urlParam)
+      // c.req.query('url') 已经解码一次，仅在前端二次编码（以 http%3A / https%3A 开头）时再解一次，避免破坏 fileid 中的 %2B 等转义
+      let url = /^https?%3A/i.test(urlParam) ? decodeURIComponent(urlParam) : urlParam
       // ctx.logger.info('图片代理请求:', url)
 
       let parsedUrl: URL
@@ -62,7 +63,7 @@ export function createProxyRoutes(ctx: Context): Hono {
         return c.json({ success: false, message: '无效的URL' }, 400)
       }
 
-      const allowedHosts = ['gchat.qpic.cn', 'multimedia.nt.qq.com.cn', 'c2cpicdw.qpic.cn', 'p.qlogo.cn', 'q1.qlogo.cn']
+      const allowedHosts = ['gchat.qpic.cn', 'multimedia.nt.qq.com.cn', 'c2cpicdw.qpic.cn', 'p.qlogo.cn', 'q1.qlogo.cn', 'p.qpic.cn']
       const hostname = parsedUrl.hostname.toLowerCase()
       const isAllowed = allowedHosts.some(host =>
         hostname === host || hostname.endsWith('.' + host)
@@ -71,29 +72,55 @@ export function createProxyRoutes(ctx: Context): Hono {
         return c.json({ success: false, message: '不允许代理此域名的图片' }, 403)
       }
 
-      if (!url.includes('rkey=') && (parsedUrl.hostname.includes('multimedia.nt.qq.com.cn') || parsedUrl.hostname.includes('gchat.qpic.cn'))) {
+      const isNtRkeyHost = hostname === 'multimedia.nt.qq.com.cn'
+        || hostname.endsWith('.multimedia.nt.qq.com.cn')
+        || hostname === 'gchat.qpic.cn'
+        || hostname.endsWith('.gchat.qpic.cn')
+
+      const applyRkey = (rawUrl: string, rawRkey: string): string => {
+        const value = rawRkey.trim().replace(/^[?&]+/, '').replace(/^rkey=/, '')
+        if (!value) return rawUrl
+        if (/[?&]rkey=/.test(rawUrl)) {
+          return rawUrl.replace(/([?&])rkey=[^&#]*/, `$1rkey=${value}`)
+        }
+        return `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}rkey=${value}`
+      }
+
+      const appid = parsedUrl.searchParams.get('appid')
+      const needsNtRkey = isNtRkeyHost && !!appid && ['1406', '1407'].includes(appid)
+
+      if (needsNtRkey) {
         try {
-          const appid = parsedUrl.searchParams.get('appid')
-          if (appid && ['1406', '1407'].includes(appid)) {
-            const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey()
-            const rkey = appid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
-            if (rkey) {
-              url = url + rkey
-              // ctx.logger.info('已添加 rkey 到图片 URL')
-            }
-          }
+          const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey()
+          const rkey = appid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
+          if (rkey) url = applyRkey(url, rkey)
         } catch (e) {
           ctx.logger.warn('添加 rkey 失败:', e)
         }
       }
 
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
-          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+      const fetchHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+      }
+
+      let response = await fetch(url, { headers: fetchHeaders })
+
+      // 历史消息 URL 可能携带过期 rkey，400/403 时强刷 rkey 重试一次
+      if (!response.ok && needsNtRkey && (response.status === 400 || response.status === 403)) {
+        try {
+          const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey(true)
+          const rkey = appid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
+          const refreshedUrl = rkey ? applyRkey(url, rkey) : url
+          if (refreshedUrl !== url) {
+            url = refreshedUrl
+            response = await fetch(url, { headers: fetchHeaders })
+          }
+        } catch (e) {
+          ctx.logger.warn('刷新 rkey 重试图片代理失败:', e)
         }
-      })
+      }
 
       if (!response.ok) {
         ctx.logger.warn('图片代理请求失败:', response.status, response.statusText)
@@ -113,10 +140,11 @@ export function createProxyRoutes(ctx: Context): Hono {
     }
   })
 
-  // 前端直连图片 CDN 时自己拼 rkey (配合 referrerPolicy="no-referrer"); rkey 会过期, 前端按 TTL / onError 重拉
+  // 前端直连图片 CDN 时自己拼 rkey (配合 referrerPolicy="no-referrer"); rkey 会过期, 前端按 TTL / onError(?refresh=1) 重拉
   router.get('/rkey', async (c) => {
     try {
-      const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey()
+      const refresh = c.req.query('refresh') === '1' || c.req.query('refresh') === 'true'
+      const rkeyData = await ctx.ntFileApi.rkeyManager.getRkey(refresh)
       return c.json({
         success: true,
         data: {

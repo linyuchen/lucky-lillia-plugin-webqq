@@ -409,9 +409,9 @@ const WebQQPage: React.FC<{ isFullscreen?: boolean }> = ({ isFullscreen = false 
 
   if (contactsError && friendCategories.length === 0 && groups.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] gap-4">
-        <p className="text-red-500">{contactsError}</p>
-        <button onClick={() => loadContacts()} className="px-4 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition-colors">
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] gap-4 px-4 text-center">
+        <p className="text-red-500 max-w-md break-words [overflow-wrap:anywhere]">{contactsError}</p>
+        <button onClick={() => loadContacts()} className="px-4 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition-colors whitespace-nowrap">
           重试
         </button>
       </div>

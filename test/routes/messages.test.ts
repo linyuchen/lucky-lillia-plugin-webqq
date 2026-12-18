@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createTestApp } from '../helpers/testApp'
 import { createMockContext } from '../helpers/mockContext'
-import { createMessagesRoutes } from '../../src/messages'
+import { createMessagesRoutes, resolveWatchPicUrls } from '../../src/messages'
 
 const { rawElementsToSendMock } = vi.hoisted(() => ({
   rawElementsToSendMock: vi.fn(async (_ctx: unknown, elements: unknown[]) => ({
@@ -265,6 +265,30 @@ describe('messages routes', () => {
       const app = makeApp()
       const res = await app.request('/forward-msg')
       expect(res.status).toBe(400)
+    })
+  })
+
+  describe('resolveWatchPicUrls', () => {
+    it('falls back to gchatpic_new md5 URL when originImageUrl is empty and fileUuid is absent', async () => {
+      const msg: any = {
+        chatType: 2,
+        peerUid: '12345',
+        elements: [{ elementType: 2, picElement: { originImageUrl: '', md5HexStr: 'aabbccdd', fileUuid: '' } }],
+      }
+      await resolveWatchPicUrls(ctx, msg)
+      expect(msg.elements[0].picElement.originImageUrl).toBe('https://gchat.qpic.cn/gchatpic_new/0/0-0-AABBCCDD/0')
+    })
+
+    it('treats bare &rkey=... originImageUrl as invalid and resolves via ntFileApi.getImageUrl', async () => {
+      ctx.ntFileApi.getImageUrl = vi.fn().mockResolvedValue('https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=ok&rkey=NEW')
+      const msg: any = {
+        chatType: 2,
+        peerUid: '12345',
+        elements: [{ elementType: 2, picElement: { originImageUrl: '&rkey=STALE&spec=0', md5HexStr: 'aabbccdd', fileUuid: '123456' } }],
+      }
+      await resolveWatchPicUrls(ctx, msg)
+      expect(ctx.ntFileApi.getImageUrl).toHaveBeenCalledWith('', 'aabbccdd', { fileUuid: '123456', isGroup: true, peerUid: '12345' })
+      expect(msg.elements[0].picElement.originImageUrl).toBe('https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=ok&rkey=NEW')
     })
   })
 })

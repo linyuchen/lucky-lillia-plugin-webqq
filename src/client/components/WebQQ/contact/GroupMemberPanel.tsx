@@ -223,8 +223,8 @@ const GroupMemberPanel: React.FC<GroupMemberPanelProps> = ({ groupCode, onClose,
         {loading ? (
           <div className="flex items-center justify-center h-32"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center h-32 gap-2">
-            <p className="text-sm text-red-500">{error}</p>
+          <div className="flex flex-col items-center justify-center h-32 gap-2 px-4 text-center">
+            <p className="text-sm text-red-500 break-words [overflow-wrap:anywhere]">{error}</p>
             <button onClick={() => fetchGroupMembers(groupCode)} className="text-sm text-pink-500 hover:text-pink-600">重试</button>
           </div>
         ) : filteredMembers.length === 0 ? (
