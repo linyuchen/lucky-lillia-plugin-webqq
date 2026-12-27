@@ -2,7 +2,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MarkdownElement } from '../src/client/components/WebQQ/message/MarkdownElement'
-import { hasValidContent } from '../src/client/utils/messageContent'
+import { filterMarkdownFallback, hasValidContent } from '../src/client/utils/messageContent'
 import { parseQQCard, parseQQMarkdown, plainText, qqImage, safeWebUrl } from '../src/client/utils/qqMarkdown'
 import type { MessageElement } from '../src/client/types/webqq'
 
@@ -100,5 +100,24 @@ describe('QQ Markdown rendering', () => {
     expect(parseQQMarkdown(huge)).toEqual([{ type: 'text', text: huge }])
     expect(plainText(parseQQMarkdown('> '.repeat(100) + '内容'))).toContain('内容')
     expect(hasValidContent({ elementType: 14, markdownElement: { content: '  ' } } as MessageElement)).toBe(false)
+  })
+
+  it('drops server legacy plain-text fallback when official bot markdownElement is present', () => {
+    const elements: MessageElement[] = [
+      { elementType: 7, replyElement: { replyMsgSeq: 1 } } as MessageElement,
+      { elementType: 1, textElement: { content: '@Alice ', atType: 2, atUin: 123 } } as MessageElement,
+      { elementType: 1, textElement: { content: '满的？米饭锅满的还是血条满的', atType: 0, atUin: 0 } } as MessageElement,
+      { elementType: 14, markdownElement: { content: '满的？米饭锅满的还是血条满的' } } as MessageElement,
+    ]
+    const filtered = filterMarkdownFallback(elements)
+    expect(filtered).toHaveLength(3)
+    expect(filtered.some(e => e.textElement && !e.textElement.atType)).toBe(false)
+    expect(filtered.some(e => e.textElement?.atType === 2)).toBe(true)
+    expect(filtered.some(e => e.markdownElement?.content === '满的？米饭锅满的还是血条满的')).toBe(true)
+
+    const plainOnly: MessageElement[] = [
+      { elementType: 1, textElement: { content: '普通消息', atType: 0, atUin: 0 } } as MessageElement,
+    ]
+    expect(filterMarkdownFallback(plainOnly)).toEqual(plainOnly)
   })
 })

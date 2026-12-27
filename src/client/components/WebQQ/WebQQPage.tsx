@@ -11,6 +11,8 @@ import { showToast } from '../common'
 import { Loader2, Maximize2 } from 'lucide-react'
 import { useWebQQSettings } from '../../settings'
 import { webui } from '../../context'
+import { filterMarkdownFallback } from '../../utils/messageContent'
+import { parseQQMarkdown, plainText } from '../../utils/qqMarkdown'
 
 function extractMessageSummary(rawMessage: RawMessage): string {
   if (!rawMessage || !rawMessage.elements || !Array.isArray(rawMessage.elements)) {
@@ -18,9 +20,14 @@ function extractMessageSummary(rawMessage: RawMessage): string {
   }
 
   const summaryParts: string[] = []
-  for (const element of rawMessage.elements) {
+  for (const element of filterMarkdownFallback(rawMessage.elements)) {
     if (element.textElement?.content) {
       summaryParts.push(element.textElement.content)
+      continue
+    }
+    if (element.markdownElement?.content?.trim()) {
+      const text = plainText(parseQQMarkdown(element.markdownElement.content)).trim()
+      if (text) summaryParts.push(text)
       continue
     }
     if (element.picElement) {

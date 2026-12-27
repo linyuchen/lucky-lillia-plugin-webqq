@@ -6,6 +6,7 @@ import { formatMessageTime, getSelfUid, getSelfUin, getUserAvatar, getUserDispla
 import { slotMessage } from '../../../utils/slotMessage'
 import { assetUrl } from '../../../context'
 import { MessageElementRenderer, hasValidContent, isSystemTipMessage } from './MessageElements'
+import { filterMarkdownFallback } from '../../../utils/messageContent'
 import { useLongPress } from '../../../utils/longPress'
 import { showToast } from '../../common'
 
@@ -263,7 +264,7 @@ export const RawMessageBubble = memo<{ message: RawMessage; allMessages: RawMess
   const isRecalled = message.recallTime && message.recallTime !== '0'
 
   const replyElement = message.elements.find(el => el.replyElement)?.replyElement
-  const otherElements = message.elements.filter(el => !el.replyElement)
+  const otherElements = filterMarkdownFallback(message.elements.filter(el => !el.replyElement))
 
   const hasContent = otherElements.some(el => hasValidContent(el) || pluginDrawn.includes(String(el.elementType))) || replyElement
   if (!hasContent) return null
@@ -382,7 +383,7 @@ export const RawMessageBubble = memo<{ message: RawMessage; allMessages: RawMess
                           {getMessageSenderName(replySourceMsg)}:
                         </div>
                         <div className="text-theme-muted">
-                          {replySourceMsg.elements?.filter(el => !el.replyElement).map((el, i) => (
+                          {filterMarkdownFallback(replySourceMsg.elements?.filter(el => !el.replyElement) ?? []).map((el, i) => (
                             <MessageElementRenderer key={i} element={el} />
                           ))}
                         </div>
