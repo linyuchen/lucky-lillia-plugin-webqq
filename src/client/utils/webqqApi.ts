@@ -482,6 +482,7 @@ export async function setMemberAdmin(groupCode: string, uid: string, isAdmin: bo
 export interface FavEmojiInfo {
   emoId: number
   resId: string
+  emojiId?: string
   url: string
   desc: string
 }

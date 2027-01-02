@@ -577,10 +577,44 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
     }
   })
 
+  const normalizeFavEmojiActionResult = (value: unknown) => {
+    const data = serializeResult(value) as Record<string, unknown>
+    if (data && typeof data === 'object' && data.result === undefined && typeof data.retCode === 'number') {
+      return { ...data, result: data.retCode }
+    }
+    return data
+  }
+
   router.get('/fav-emoji', async (c) => {
     try {
-      const result = await ctx.ntMsgApi.getCustomFaceList()
-      return c.json({ success: true, data: serializeResult(result) })
+      const raw = serializeResult(await ctx.ntMsgApi.getCustomFaceList()) as {
+        retCode?: number
+        result?: number
+        errMsg?: string
+        emojiInfoList?: Array<{
+          emoId?: number
+          resId?: string
+          emojiId?: string
+          url: string
+          desc?: string
+        }>
+      }
+      // QQ Faceroam returns custom faces oldest-first; reverse so newly added ones show on top.
+      const list = Array.isArray(raw?.emojiInfoList) ? [...raw.emojiInfoList].reverse() : []
+      const emojiInfoList = list.map((item, idx) => ({
+        ...item,
+        emoId: item.emoId ?? idx,
+        resId: item.resId || item.emojiId || '',
+        desc: item.desc || '',
+      }))
+      return c.json({
+        success: true,
+        data: {
+          ...raw,
+          result: raw?.result ?? raw?.retCode ?? 0,
+          emojiInfoList,
+        },
+      })
     } catch (e) {
       ctx.logger.error('获取收藏表情失败:', e)
       return c.json({ success: false, message: '获取收藏表情失败', error: (e as Error).message }, 500)
@@ -594,7 +628,7 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
         return c.json({ success: false, message: '缺少 emojiIds 参数' }, 400)
       }
       const result = await ctx.ntMsgApi.deleteCustomFace(emojiIds)
-      return c.json({ success: true, data: serializeResult(result) })
+      return c.json({ success: true, data: normalizeFavEmojiActionResult(result) })
     } catch (e) {
       ctx.logger.error('删除收藏表情失败:', e)
       return c.json({ success: false, message: '删除收藏表情失败', error: (e as Error).message }, 500)
@@ -609,7 +643,7 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
         return c.json({ success: false, message: '缺少 filePath 参数' }, 400)
       }
       const result = await ctx.ntMsgApi.addCustomFace(filePath)
-      return c.json({ success: true, data: serializeResult(result) })
+      return c.json({ success: true, data: normalizeFavEmojiActionResult(result) })
     } catch (e) {
       ctx.logger.error('添加收藏表情失败:', e)
       return c.json({ success: false, message: '添加收藏表情失败', error: (e as Error).message }, 500)
@@ -678,7 +712,7 @@ export function createMessagesRoutes(ctx: Context, createPicElement: (imagePath:
       await writeFile(tempPath, buffer)
 
       const result = await ctx.ntMsgApi.addCustomFace(tempPath)
-      return c.json({ success: true, data: serializeResult(result) })
+      return c.json({ success: true, data: normalizeFavEmojiActionResult(result) })
     } catch (e) {
       ctx.logger.error('从 URL 添加收藏表情失败:', e)
       return c.json({ success: false, message: '从 URL 添加收藏表情失败', error: (e as Error).message }, 500)

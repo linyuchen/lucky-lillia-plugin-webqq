@@ -268,6 +268,61 @@ describe('messages routes', () => {
     })
   })
 
+  describe('fav-emoji routes', () => {
+    it('reverses custom face list so newest stickers appear first and maps emojiId to resId', async () => {
+      const original = [
+        { emojiId: '10001_0_0_0_OLD_0_0', url: 'https://p.qpic.cn/qq_expression/10001/old/0' },
+        { emojiId: '10001_0_0_0_MID_0_0', url: 'https://p.qpic.cn/qq_expression/10001/mid/0' },
+        { emojiId: '10001_0_0_0_NEW_0_0', url: 'https://p.qpic.cn/qq_expression/10001/new/0' },
+      ]
+      ctx.ntMsgApi.getCustomFaceList = vi.fn().mockResolvedValue({
+        retCode: 0,
+        errMsg: '',
+        emojiInfoList: original,
+      })
+      const app = makeApp()
+      const res = await app.request('/fav-emoji')
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.success).toBe(true)
+      expect(body.data.result).toBe(0)
+      expect(body.data.emojiInfoList.map((e: any) => e.resId)).toEqual([
+        '10001_0_0_0_NEW_0_0',
+        '10001_0_0_0_MID_0_0',
+        '10001_0_0_0_OLD_0_0',
+      ])
+      expect(body.data.emojiInfoList.map((e: any) => e.url)).toEqual([
+        'https://p.qpic.cn/qq_expression/10001/new/0',
+        'https://p.qpic.cn/qq_expression/10001/mid/0',
+        'https://p.qpic.cn/qq_expression/10001/old/0',
+      ])
+      // Must not mutate the upstream array
+      expect(original[0].emojiId).toBe('10001_0_0_0_OLD_0_0')
+    })
+
+    it('normalizes retCode to result on fav-emoji delete and add', async () => {
+      ctx.ntMsgApi.deleteCustomFace = vi.fn().mockResolvedValue({ retCode: 0, errMsg: '' })
+      ctx.ntMsgApi.addCustomFace = vi.fn().mockResolvedValue({ retCode: 0, errMsg: '', emojiId: 'e1' })
+      const app = makeApp()
+
+      const delRes = await app.request('/fav-emoji/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emojiIds: ['10001_0_0_0_NEW_0_0'] }),
+      })
+      expect(delRes.status).toBe(200)
+      expect((await delRes.json()).data).toMatchObject({ retCode: 0, result: 0 })
+
+      const addRes = await app.request('/fav-emoji/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filePath: '/tmp/a.png' }),
+      })
+      expect(addRes.status).toBe(200)
+      expect((await addRes.json()).data).toMatchObject({ retCode: 0, result: 0, emojiId: 'e1' })
+    })
+  })
+
   describe('resolveWatchPicUrls', () => {
     it('falls back to gchatpic_new md5 URL when originImageUrl is empty and fileUuid is absent', async () => {
       const msg: any = {

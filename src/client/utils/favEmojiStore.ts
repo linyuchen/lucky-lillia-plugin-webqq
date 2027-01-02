@@ -104,9 +104,9 @@ export async function loadFavEmojiList(force = false): Promise<{ list: FavEmoji[
   }
 
   const rawList = await fetchFavEmojiList()
-  const list: FavEmoji[] = rawList.map((item) => ({
-    emoId: item.emoId,
-    resId: item.resId || '',
+  const list: FavEmoji[] = rawList.map((item, idx) => ({
+    emoId: item.emoId ?? idx,
+    resId: item.resId || item.emojiId || '',
     url: item.url,
     desc: item.desc || '',
   }))

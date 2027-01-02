@@ -273,7 +273,7 @@ export const FavEmojiPanel: React.FC<FavEmojiPanelProps> = ({ onSelect, onContex
           <div className="grid grid-cols-4 gap-1.5 mb-2 pb-2 border-b border-theme-divider">
             {recentEmojis.map((emoji) => (
               <FavEmojiTile
-                key={`recent-${emoji.resId || emoji.emoId}`}
+                key={`recent-${emoji.resId || emoji.emoId || emoji.url}`}
                 emoji={emoji}
                 onSelect={handleSelect}
                 onOpenMenu={handleOpenMenu}
@@ -297,7 +297,7 @@ export const FavEmojiPanel: React.FC<FavEmojiPanelProps> = ({ onSelect, onContex
       <div className="grid grid-cols-4 gap-1.5">
         {emojis.map((emoji) => (
           <FavEmojiTile
-            key={emoji.resId || emoji.emoId}
+            key={emoji.resId || emoji.emoId || emoji.url}
             emoji={emoji}
             onSelect={handleSelect}
             onOpenMenu={handleOpenMenu}
